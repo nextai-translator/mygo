@@ -309,7 +309,7 @@ func (ed *editor) styleRanges(ranges []TextRange, start, end int, paint bool) (s
 		}
 		styles = append(styles, text.Span{End: to, Weight: r.Weight})
 		if paint {
-			spans = append(spans, Span{Color: r.Color, Weight: r.Weight})
+			spans = append(spans, Span{Color: r.Color, Weight: r.Weight, Background: r.Background, Radius: r.Radius})
 		}
 		at = to
 	}
@@ -329,7 +329,7 @@ func (ed *editor) styleRanges(ranges []TextRange, start, end int, paint bool) (s
 			add(local(from, true), local(to, false), r)
 		}
 		weighted = weighted || r.Weight > 0
-		colored = colored || r.Color.A > 0
+		colored = colored || r.Color.A > 0 || r.Background.A > 0
 	}
 	key := ""
 	if weighted {
