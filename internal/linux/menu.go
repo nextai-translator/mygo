@@ -544,6 +544,7 @@ type tray struct {
 	ind     ptr
 	menu    ptr
 	owner   int
+	accel   ptr // the menu's accel group, which shows its shortcuts
 	iconDir string
 	icons   int
 	// activate is the handler of the "activate" signal, 0 while the icon
@@ -614,9 +615,11 @@ func (t *tray) SetToolTip(tip string) {
 func (t *tray) SetMenu(m *platform.Menu) {
 	dropOwner(t.owner)
 	t.owner = newOwner()
+	t.dropAccel()
+	t.accel = gtkAccelGroupNew()
 	menu := gtkMenuNew()
 	if m != nil {
-		buildMenu(menu, m, 0, t.owner, 0, false)
+		buildMenu(menu, m, t.accel, t.owner, 0, false)
 	}
 	gtkWidgetShowAll(menu)
 	appIndicatorSetMenu(t.ind, menu)
@@ -677,6 +680,7 @@ func (t *tray) Destroy() {
 	gObjectUnref(t.ind)
 	t.ind = 0
 	dropOwner(t.owner)
+	t.dropAccel()
 	delete(t.b.trays, t.id)
 	if t.iconDir != "" {
 		_ = os.RemoveAll(t.iconDir)
@@ -708,4 +712,13 @@ func shifted(keyval uint32) uint32 {
 		}
 	}
 	return keyval
+}
+
+// dropAccel releases the accel group of the menu set last.
+func (t *tray) dropAccel() {
+	if t.accel != 0 {
+		delete(roleKeys, t.accel)
+		gObjectUnref(t.accel)
+		t.accel = 0
+	}
 }
