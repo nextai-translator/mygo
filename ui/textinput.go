@@ -405,16 +405,21 @@ func (e *node) Unselectable() *node {
 
 // TextRange styles runes Start up to End of a text input's text: their
 // color, when its alpha is not zero, and their weight, when Weight is set,
-// as a message field shows the mentions in what is typed.
+// as a message field shows the mentions in what is typed. Background, when
+// its alpha is not zero, highlights them as a mark does, with its corners
+// rounded by Radius, as Span's are.
 type TextRange struct {
 	Start, End int
 	Color      Color
 	Weight     int
+	Background Color
+	Radius     float32
 }
 
 // TextRanges styles runs of a text input's text, in the frames that call
 // it. Ranges may overlap and nest, as the attributes of an attributed
-// string do: where they do, each of Color and Weight is that of the last
+// string do: where they do, each of Color, Weight and Background (with its
+// Radius) is that of the last
 // range given that sets it, across the calls of the frame. They follow the
 // text as it is: an app that finds them in the text finds them again as it
 // changes. A password shows none; an input method's composition shows
@@ -438,7 +443,7 @@ type rangeMerge struct {
 	given          []TextRange
 	points, starts []int
 	all, colors    rangeHeap
-	weights        rangeHeap
+	weights, backs rangeHeap
 }
 
 // sortRanges splits the ranges into runs apart, sorted by start, where
@@ -458,7 +463,7 @@ func (ed *editor) sortRanges() {
 	slices.Sort(points)
 	points = slices.Compact(points)
 	slices.SortFunc(starts, func(a, b int) int { return given[a].Start - given[b].Start })
-	m.all, m.colors, m.weights = m.all[:0], m.colors[:0], m.weights[:0]
+	m.all, m.colors, m.weights, m.backs = m.all[:0], m.colors[:0], m.weights[:0], m.backs[:0]
 	out, next := ed.ranges[:0], 0
 	for k := 0; k+1 < len(points); k++ {
 		from, to := points[k], points[k+1]
@@ -471,6 +476,9 @@ func (ed *editor) sortRanges() {
 			if given[i].Weight != 0 {
 				m.weights.push(i)
 			}
+			if given[i].Background.A > 0 {
+				m.backs.push(i)
+			}
 		}
 		if _, ok := m.all.top(given, from); !ok {
 			continue // between ranges
@@ -482,7 +490,11 @@ func (ed *editor) sortRanges() {
 		if i, ok := m.weights.top(given, from); ok {
 			r.Weight = given[i].Weight
 		}
-		if n := len(out); n > 0 && out[n-1].End == from && out[n-1].Color == r.Color && out[n-1].Weight == r.Weight {
+		if i, ok := m.backs.top(given, from); ok {
+			r.Background, r.Radius = given[i].Background, given[i].Radius
+		}
+		if n := len(out); n > 0 && out[n-1].End == from && out[n-1].Color == r.Color && out[n-1].Weight == r.Weight &&
+			out[n-1].Background == r.Background && out[n-1].Radius == r.Radius {
 			out[n-1].End = to // a run as one, as an attributed string's
 			continue
 		}

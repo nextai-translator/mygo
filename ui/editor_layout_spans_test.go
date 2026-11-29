@@ -102,6 +102,9 @@ func TestSortRangesAsApplied(t *testing.T) {
 			if rng.IntN(2) == 0 {
 				r.Weight = 100 * (1 + rng.IntN(9))
 			}
+			if rng.IntN(3) == 0 {
+				r.Background, r.Radius = RGBA(0, uint8(rng.IntN(3)), 0, 255), float32(rng.IntN(2))
+			}
 			ranges = append(ranges, r)
 		}
 		var want [100]TextRange
@@ -114,6 +117,9 @@ func TestSortRangesAsApplied(t *testing.T) {
 				}
 				if r.Weight != 0 {
 					want[i].Weight = r.Weight
+				}
+				if r.Background.A > 0 {
+					want[i].Background, want[i].Radius = r.Background, r.Radius
 				}
 			}
 		}
@@ -128,7 +134,7 @@ func TestSortRangesAsApplied(t *testing.T) {
 			}
 			last = r.End
 			for i := r.Start; i < r.End; i++ {
-				got[i], gotCovered[i] = TextRange{Color: r.Color, Weight: r.Weight}, true
+				got[i], gotCovered[i] = TextRange{Color: r.Color, Weight: r.Weight, Background: r.Background, Radius: r.Radius}, true
 			}
 		}
 		if got != want || gotCovered != covered {
