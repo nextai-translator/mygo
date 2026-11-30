@@ -987,10 +987,8 @@ func (s *surface) message(hwnd uintptr, m uint32, wp, lp uintptr) (uintptr, bool
 			s.send(platform.SurfaceEvent{Kind: platform.PointerZoom, X: s.toDIP(pt.X), Y: s.toDIP(pt.Y), Scale: math.Exp(delta / 120 * math.Ln2 / 3), Mods: mods()})
 			return 0, true
 		}
-		// A line of the system's "lines to scroll" is 33 DIPs, as
-		// browsers scroll about 100 pixels a notch at the default 3;
-		// the terminal plugin scrolls a row a line (wheelRows).
-		dist := delta / 120 * float64(wheelLines()) * 33
+		// The terminal plugin scrolls a row a line (wheelRows).
+		dist := wheelDistance(delta, wheelLines())
 		ev := platform.SurfaceEvent{Kind: platform.PointerScroll, X: s.toDIP(pt.X), Y: s.toDIP(pt.Y), Mods: mods(), Precise: precise}
 		if m == wmMouseWheel {
 			ev.DY = -dist
@@ -1161,6 +1159,14 @@ func imeString(himc, which uintptr) string {
 	buf := make([]uint16, n/2)
 	procImmGetCompositionStrW.Call(himc, which, uintptr(unsafe.Pointer(&buf[0])), n)
 	return string(utf16.Decode(buf))
+}
+
+// wheelDistance is how many DIPs a wheel delta scrolls with the system's
+// "lines to scroll" at lines: a line is a third of 100 DIPs, Chromium's
+// kScrollbarPixelsPerLine, so a notch at the default 3 scrolls a web
+// page's 100 pixels exactly.
+func wheelDistance(delta float64, lines int) float64 {
+	return delta / 120 * float64(lines) * 100 / 3
 }
 
 func wheelLines() int {
