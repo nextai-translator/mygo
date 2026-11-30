@@ -74,8 +74,18 @@ type opaqueBox struct {
 
 // continuousCorners curves rounded corners as Apple does, on macOS, where
 // AppKit's and SwiftUI's controls have them (scene.Op.Continuous): circular
-// elsewhere, as Windows and GTK draw them.
-const continuousCorners = runtime.GOOS == "darwin"
+// elsewhere, as Windows and GTK draw them, and where the app asks
+// (SetContinuousCorners).
+var continuousCorners = runtime.GOOS == "darwin"
+
+// SetContinuousCorners sets whether rounded corners curve as Apple's do
+// (the default on macOS) or are circular arcs, as browsers draw CSS's
+// border-radius and Windows and GTK draw corners: for apps whose look
+// matches a web page's. It changes nothing on other systems. Call it
+// before the first window opens.
+func SetContinuousCorners(on bool) {
+	continuousCorners = on && runtime.GOOS == "darwin"
+}
 
 func (rt *engine) paint(root *node, w, h, scale float32) {
 	rt.painting = true

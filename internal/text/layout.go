@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode"
 	"unsafe"
 
@@ -441,6 +442,9 @@ type System struct {
 	// rasterizing text, if the app gave them (SetFontRendering).
 	uiFamily  string
 	rendering *[3]string
+	// flat draws the glyphs of every shade but Thick as Flat
+	// (SetFontSmoothing).
+	flat bool
 	// families are the system's font families as FontFamilies last listed
 	// them, while listed; RegisterFont forgets them, counting familiesGen.
 	families    []FontFamily
@@ -821,6 +825,59 @@ func (s *System) SetFontRendering(antialias, hinting, subpixels string) {
 		clear(s.places)
 		clear(s.runs)
 	}
+}
+
+// SetFontSmoothing sets whether glyphs take the system's font smoothing,
+// as AppKit draws text (the default), or are drawn as for Flat whatever
+// the shade of the text: thinner, as browsers draw pages styled
+// -webkit-font-smoothing: antialiased on macOS. Thick text keeps its
+// stroke. Engines that do not smooth fonts draw the same either way.
+func (s *System) SetFontSmoothing(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.flat = !on
+}
+
+// roundBaselines is SetRoundBaselines' setting, which the engines that
+// place baselines otherwise read.
+var roundBaselines atomic.Bool
+
+// SetRoundBaselines sets whether each line's baseline goes to the nearest
+// whole pixel, as browsers place text, or where the system's text stack
+// puts it (the default): on macOS the pixel at or below it, as AppKit
+// does. Engines that round already draw the same either way.
+func (s *System) SetRoundBaselines(on bool) {
+	roundBaselines.Store(on)
+}
+
+// systemFontLang is SetSystemFontLanguage's language, a string; unset or
+// "" is the system's.
+var systemFontLang atomic.Value
+
+// SetSystemFontLanguage sets the language the system font is made for,
+// on the engines whose system font depends on it: on macOS, with Chinese
+// or Japanese first among the user's languages, the system font draws
+// punctuation both scripts share, as “ ” and ·, from a CJK font, full
+// width, while for English it draws them narrow, as a web page whose
+// lang is en has them. "" (the default) is the user's languages. It
+// changes the fonts made after it: call it before laying out text.
+func (s *System) SetSystemFontLanguage(lang string) {
+	systemFontLang.Store(lang)
+}
+
+// systemFontLanguage returns SetSystemFontLanguage's language.
+func systemFontLanguage() string {
+	lang, _ := systemFontLang.Load().(string)
+	return lang
+}
+
+// shadeFor returns the shade that glyphs of f for text of shade are drawn
+// for, after SetFontSmoothing.
+func (s *System) shadeFor(f *Font, shade Shade) Shade {
+	if s.flat && shade < Shades {
+		shade = Flat
+	}
+	return f.shadeFor(shade)
 }
 
 // SetUIFamily sets the family "system-ui" stands for where the system's

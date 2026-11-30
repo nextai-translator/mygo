@@ -46,6 +46,35 @@ func RegisterFont(data []byte, family string) error {
 	return text.RegisterAppFont(data, family)
 }
 
+// SetFontSmoothing sets whether text is drawn with macOS's font smoothing,
+// as AppKit draws it (the default), or without it, thinner, as browsers
+// draw pages styled -webkit-font-smoothing: antialiased: for apps whose
+// look matches a web page's. Text drawn with Font.Thicken keeps its
+// stroke. It changes nothing on other systems.
+func SetFontSmoothing(on bool) {
+	text.Shared().SetFontSmoothing(on)
+}
+
+// SetRoundBaselines sets whether each line of text sits on the nearest
+// whole pixel, as browsers place text, or where the system places it (the
+// default): on macOS the pixel at or below, as AppKit does. For apps whose
+// look matches a web page's; it changes nothing where the system rounds.
+// Call it before the first window opens.
+func SetRoundBaselines(on bool) {
+	text.Shared().SetRoundBaselines(on)
+}
+
+// SetSystemFontLanguage sets the language the system font is made for,
+// on macOS, where it picks the fonts of the punctuation scripts share:
+// with Chinese or Japanese first among the user's languages, “ ” and ·
+// are full width, from a CJK font, but narrow for "en", as a web page
+// whose lang is en draws them. "" (the default) follows the user's
+// languages; elsewhere it changes nothing. Call it before the first
+// window opens.
+func SetSystemFontLanguage(lang string) {
+	text.Shared().SetSystemFontLanguage(lang)
+}
+
 // A FontFamily is a font family text can use, as FontFamilies lists it.
 type FontFamily struct {
 	// Name is the family as Font and Theme take it.
