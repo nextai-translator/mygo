@@ -421,6 +421,12 @@ type dwrite struct {
 	// one family.
 	fallbacks map[string]uintptr
 	faces     map[faceKey]dwFace
+	// kerns are how faces kern by their kern table, nil for those
+	// DirectWrite kerns or that have no pairs (kernOf).
+	kerns map[faceKey]*legacyKern
+	// kerned are the runes of the text last typeset that kern kerned, in
+	// order.
+	kerned []int
 	// fonts are the Fonts of faces at sizes, which hold a reference to
 	// their face until they are unreachable (nativeFonts).
 	fonts map[fontKey]*Font
@@ -530,6 +536,7 @@ func newDWrite() (*dwrite, error) {
 		formats:   map[formatKey]uintptr{},
 		fallbacks: map[string]uintptr{},
 		faces:     map[faceKey]dwFace{},
+		kerns:     map[faceKey]*legacyKern{},
 		fonts:     map[fontKey]*Font{},
 		numbers:   map[formatKey]*numberFont{},
 		wholes:    map[wholeKey]*keptWhole{},
@@ -1077,7 +1084,7 @@ func (e *dwrite) shapeText(text []rune, style Style, spans []Span, width float32
 		// Every stop at multiples of it, from the start of each line.
 		method[func(this uintptr, stop float32) uintptr](layout, formatSetIncrementalTab)(layout, style.tabStop)
 	}
-	e.typeset(&objects, layout, style, spans, text)
+	kerned := e.typeset(&objects, layout, style, spans, text)
 	if rtl {
 		// Trailing alignment keeps the lines at the left, as left-to-right
 		// lines are.
@@ -1151,6 +1158,9 @@ func (e *dwrite) shapeText(text []rune, style Style, spans []Span, width float32
 			}
 		}
 		objectRuns(layout, lines, ends, spans, units, index)
+	}
+	if kerned {
+		e.joinKernedRuns(lines)
 	}
 	return lines
 }
@@ -1328,8 +1338,9 @@ func distance(r dwRun, i uint32) uint32 {
 
 // typeset applies a style's letter spacing and OpenType features to a text
 // layout of text, and the styles of its spans to their ranges, keeping its
-// inline objects in objects.
-func (e *dwrite) typeset(objects *layoutObjects, layout uintptr, style Style, spans []Span, text []rune) {
+// inline objects in objects, and reports whether it kerned any by a kern
+// table (kern).
+func (e *dwrite) typeset(objects *layoutObjects, layout uintptr, style Style, spans []Span, text []rune) (kerned bool) {
 	// The code unit of each rune, and a DWRITE_TEXT_RANGE of runes, passed
 	// in a register.
 	units := make([]uint32, len(text)+1)
@@ -1373,6 +1384,7 @@ func (e *dwrite) typeset(objects *layoutObjects, layout uintptr, style Style, sp
 		e.spacing(layout, sp.LetterSpacing, sp.SpacingSet, r)
 		e.typography(layout, sp.Features, r)
 	}
+	kerned = e.kern(layout, style, spans, text, units)
 	// Characters asked to show as emoji, with U+FE0F, draw in the system's
 	// color emoji font, as browsers draw them, where the text's font or
 	// the fallback has a monochrome glyph: ✍️ is Segoe UI Symbol's outline
@@ -1407,6 +1419,7 @@ func (e *dwrite) typeset(objects *layoutObjects, layout uintptr, style Style, sp
 		}
 	}
 	setObjects(objects, layout, spans, units)
+	return kerned
 }
 
 // weightAxes gives the runes that a variable font draws at a weight none
@@ -2177,6 +2190,14 @@ func (e *dwrite) register(data []byte, family string) error {
 			delete(e.faces, k)
 		}
 	}
+	for k, kern := range e.kerns {
+		if k.custom {
+			if kern != nil {
+				release(kern.face1)
+			}
+			delete(e.kerns, k)
+		}
+	}
 	return nil
 }
 
@@ -2530,6 +2551,12 @@ func (e *dwrite) close() {
 		release(face.face)
 	}
 	clear(e.faces)
+	for _, kern := range e.kerns {
+		if kern != nil {
+			release(kern.face1)
+		}
+	}
+	clear(e.kerns)
 	release(e.params)
 	release(e.custom)
 	for _, f := range e.app {
