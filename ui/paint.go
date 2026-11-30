@@ -34,8 +34,11 @@ type Painter struct {
 	// holes are those painted for web views (WebView) since the frame
 	// began, under which nothing is opaque.
 	opaque bool
-	under  []opaqueBox
-	holes  []Rect
+	// gray tells that an element around the one painting asked for
+	// grayscale glyphs (GrayscaleText): nothing is opaque under it.
+	gray  bool
+	under []opaqueBox
+	holes []Rect
 	// cull skips the elements whose ink is clipped out (paintable): in
 	// the frame's painting, where the elements are where commit put them.
 	cull bool
@@ -344,13 +347,14 @@ func (p *Painter) element(e *node) {
 		return
 	}
 	box := Rect{e.x, e.y, e.w, e.h}
-	savedOpaque, under := p.opaque, len(p.under)
+	savedOpaque, savedGray, under := p.opaque, p.gray, len(p.under)
 	if e.fill == fillColor && e.bg.A == 255 && p.opacity >= 1 {
 		p.under = append(p.under, opaqueBox{box, len(p.holes)})
 	}
+	p.gray = p.gray || e.grayText
 	// What the element paints lands on an opaque background when all of
 	// it that shows does.
-	p.opaque = p.covered(intersect(box, p.clip))
+	p.opaque = !p.gray && p.covered(intersect(box, p.clip))
 	if e.world.Set && (p.lifting == nil || !translates(e.world)) {
 		// Transformed glyphs are drawn with grayscale coverage; but those
 		// of an element flying, which a translation shows where it is
@@ -493,7 +497,7 @@ func (p *Painter) element(e *node) {
 	if grouped {
 		checkFlat(p, e, flat)
 	}
-	p.opaque, p.under = savedOpaque, p.under[:under]
+	p.opaque, p.gray, p.under = savedOpaque, savedGray, p.under[:under]
 }
 
 // translates reports whether m only moves what it transforms.
