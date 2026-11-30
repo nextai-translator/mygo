@@ -503,3 +503,33 @@ func TestTabScrollsTheFocusIntoView(t *testing.T) {
 		t.Errorf("Tab to a button in a list below the window: it is at %v..%v", button.y, button.y+button.h)
 	}
 }
+
+func TestTrackScrollRebuildsOnNewExtent(t *testing.T) {
+	var s ScrollState
+	long := false
+	tt := coreNewTester(func(c *context) {
+		// A bar's gutter, shown while the content overflows, as the last
+		// layout found.
+		if s.MaxY > 0 {
+			coreText(c, "Gutter")
+		}
+		coreScroll(c).Fill().TrackScroll(&s).Children(func() {
+			if long {
+				coreBox(c).Height(1000).Shrink(0)
+			}
+		})
+	}, 200, 200)
+	if tt.HasText("Gutter") {
+		t.Fatalf("nothing overflows, %+v", s)
+	}
+	long = true
+	tt.Frame()
+	if !tt.HasText("Gutter") {
+		t.Errorf("the content overflows, %+v, but the view was not built again", s)
+	}
+	long = false
+	tt.Frame()
+	if tt.HasText("Gutter") {
+		t.Errorf("the content fits again, %+v", s)
+	}
+}
