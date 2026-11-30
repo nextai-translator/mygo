@@ -943,6 +943,20 @@ func (st *viewState) marker(c *ui.Context, list *parser.Block, j, n, depth int, 
 			}
 		case list.Ordered:
 			ui.Text(c, itoa(n)+string(list.Marker)).TextColor(th.Muted).Width(width - th.em(0.4)).TextAlign(ui.End).FontFeatures("tnum")
+		case th.ListDiscs:
+			size := th.em(1.0 / 3)
+			lineH := th.FontSize * th.LineHeight
+			ui.Row(c).Width(width).Justify(ui.End).Children(func() {
+				d := ui.Box(c).Size(size, size).Margin(max(0, (lineH-size)/2), th.em(0.5), 0, 0)
+				switch min(depth, 2) {
+				case 0:
+					d.Radius(size / 2).Background(th.Text)
+				case 1:
+					d.Radius(size/2).Border(1, th.Text)
+				default:
+					d.Background(th.Text)
+				}
+			})
 		default:
 			bullets := [...]string{"•", "◦", "▪"}
 			ui.Text(c, bullets[min(depth, 2)]).TextColor(th.Muted).Width(width - th.em(0.5)).TextAlign(ui.Center)
