@@ -1255,7 +1255,11 @@ func utf16Decode(b []uint16) []rune {
 // SetBounds moves the window to r, in the screen's DIPs (dipSpace), at
 // the scale of the display r is on.
 func (w *window) SetBounds(r platform.Rect) {
-	p, _ := screenSpace().rectToPixels(r)
+	s := screenSpace()
+	p, i := s.rectToPixels(r)
+	var cur rect
+	procGetWindowRect.Call(w.hwnd, uintptr(unsafe.Pointer(&cur)))
+	p = s.keepPixels(r, p, i, pixelRect(cur), s.pixelDisplay(pixelRect(cur)))
 	w.place(rect{int32(p.X), int32(p.Y), int32(p.X + p.Width), int32(p.Y + p.Height)}, 0)
 }
 
@@ -1272,6 +1276,13 @@ func (w *window) Bounds() platform.Rect {
 func (w *window) SetContentBounds(r platform.Rect) {
 	s := screenSpace()
 	p, i := s.rectToPixels(r)
+	var wr, c rect
+	procGetWindowRect.Call(w.hwnd, uintptr(unsafe.Pointer(&wr)))
+	procGetClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&c)))
+	var origin point
+	procClientToScreen.Call(w.hwnd, uintptr(unsafe.Pointer(&origin)))
+	cur := platform.Rect{X: int(origin.X), Y: int(origin.Y), Width: int(c.Right), Height: int(c.Bottom)}
+	p = s.keepPixels(r, p, i, cur, s.pixelDisplay(pixelRect(wr)))
 	dpi := s.dpiOf(i)
 	outer := rect{int32(p.X), int32(p.Y), int32(p.X + p.Width), int32(p.Y + p.Height)}
 	menu := uintptr(0)
