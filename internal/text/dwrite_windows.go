@@ -1265,6 +1265,19 @@ func (e *dwrite) typeset(layout uintptr, style Style, spans []Span, text []rune)
 		e.spacing(layout, sp.LetterSpacing, sp.SpacingSet, r)
 		e.typography(layout, sp.Features, r)
 	}
+	// Characters asked to show as emoji, with U+FE0F, draw in the system's
+	// color emoji font, as browsers draw them, where the text's font or
+	// the fallback has a monochrome glyph: ✍️ is Segoe UI Symbol's outline
+	// otherwise.
+	if runs := emojiPresentation(text); len(runs) > 0 && e.hasSystem("Segoe UI Emoji") {
+		name := utf16z("Segoe UI Emoji")
+		for _, run := range runs {
+			r := textRange(run[0], run[1])
+			call(layout, layoutSetFontCollection, e.collection(false), r)
+			call(layout, layoutSetFontFamilyName, uintptr(unsafe.Pointer(&name[0])), r)
+		}
+		runtime.KeepAlive(name)
+	}
 	// The runes in other languages than the format's: those of spans, and
 	// Han characters in a language that does not write them, which keep
 	// the user's locale.
@@ -1613,6 +1626,38 @@ func (e *dwrite) isThin(face uintptr) bool {
 	}
 	e.thin[face] = t
 	return t
+}
+
+// emojiPresentation returns the runs of text, as rune ranges, that ask for
+// emoji presentation with U+FE0F (UTS #51): a character and the selector,
+// with a keycap's U+20E3 after it, and the characters a zero width joiner
+// joins on, as 🏳️‍🌈.
+func emojiPresentation(text []rune) [][2]int {
+	var runs [][2]int
+	for i := 0; i+1 < len(text); i++ {
+		if text[i+1] != 0xFE0F || text[i] == 0xFE0F || text[i] == 0x200D {
+			continue
+		}
+		end := i + 2
+		for end < len(text) {
+			switch {
+			case text[end] == 0x20E3 || text[end] == 0xFE0F || text[end] >= 0x1F3FB && text[end] <= 0x1F3FF:
+				end++
+				continue
+			case text[end] == 0x200D && end+1 < len(text):
+				end += 2
+				continue
+			}
+			break
+		}
+		if n := len(runs); n > 0 && runs[n-1][1] == i {
+			runs[n-1][1] = end
+		} else {
+			runs = append(runs, [2]int{i, end})
+		}
+		i = end - 1
+	}
+	return runs
 }
 
 // emojiCluster reports whether a cluster of code units drawn with a color
