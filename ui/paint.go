@@ -1439,8 +1439,8 @@ func (p *Painter) scrollbars(e *node) {
 	// (scrollbarPress). Kept, they show as on hover, so that the pointer
 	// coming over changes nothing.
 	hide, keep := e.scrollbars()
-	if !hide && !keep {
-		// The bars show on hover (hoverNeeds).
+	if !hide && !keep || e.scrollbarStyle().ThumbHover {
+		// The bars show on hover (hoverNeeds), or the thumb is colored so.
 		st.hoverLook = true
 	}
 	st.barsShown = !hide && (keep || hovered || dragging)
@@ -1468,13 +1468,15 @@ func (p *Painter) scrollbars(e *node) {
 		}
 	}
 	// Hover colors the bar the pointer is over, and both while kept, as
-	// they show as on hover.
-	var overV, overH bool
+	// they show as on hover; with ThumbHover, the thumb it is over.
+	st.barOver = 0
 	if hovered {
 		lx, ly := st.local(rt.pointerX, rt.pointerY)
-		lx, ly = lx+st.x, ly+st.y
-		overV = g.vertical && g.vTrack.Contains(lx, ly)
-		overH = g.horizontal && g.hTrack.Contains(lx, ly)
+		st.barOver = g.over(lx+st.x, ly+st.y)
+	}
+	overV, overH := st.barOver&barOverV != 0, st.barOver&barOverH != 0
+	if style.ThumbHover {
+		overV, overH, keep = st.barOver&barOverThumbV != 0, st.barOver&barOverThumbH != 0, false
 	}
 	vertical, horizontal := style.Thumb, style.Thumb
 	switch {
@@ -1489,7 +1491,7 @@ func (p *Painter) scrollbars(e *node) {
 	case keep || overH:
 		horizontal = style.Hover
 	}
-	grow := style.ThumbWidth+2 <= style.TrackWidth
+	grow := style.ThumbWidth+2 <= style.TrackWidth && !style.ThumbHover
 	if g.vertical {
 		p.scrollThumbFill(g.v, false, grow && dragging && !rt.scrollDrag.horizontal, vertical, style.Radius)
 	}
@@ -1512,6 +1514,34 @@ type scrollGeometry struct {
 	vertical, horizontal bool
 	// v and h are the thumbs, vTrack and hTrack the tracks they move on.
 	v, h, vTrack, hTrack Rect
+}
+
+// What of a container's bars the pointer is over (scrollGeometry.over).
+const (
+	barOverV uint8 = 1 << iota
+	barOverH
+	barOverThumbV
+	barOverThumbH
+)
+
+// over tells what of the bars a point of the container's content is over:
+// a track, and the thumb on it, which takes the track's width, as a
+// browser's does.
+func (g scrollGeometry) over(x, y float32) uint8 {
+	var o uint8
+	if g.vertical && g.vTrack.Contains(x, y) {
+		o |= barOverV
+		if y >= g.v.Y && y < g.v.Y+g.v.H {
+			o |= barOverThumbV
+		}
+	}
+	if g.horizontal && g.hTrack.Contains(x, y) {
+		o |= barOverH
+		if x >= g.h.X && x < g.h.X+g.h.W {
+			o |= barOverThumbH
+		}
+	}
+	return o
 }
 
 // scrollBars returns the scroll bars of a container box scrolled by

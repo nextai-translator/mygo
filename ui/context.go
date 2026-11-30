@@ -833,6 +833,9 @@ type state struct {
 	// scroll bars: they show only while it is hovered or a bar is
 	// dragged, unless it keeps them (KeepScrollbars).
 	barsShown, hideScrollbars bool
+	// barOver is where the last frame painted the pointer over its bars
+	// (barOver), which a pointer moving over the element alone repaints.
+	barOver uint8
 	// track is the ScrollState of the last frame's element, which events
 	// that scroll it update (scrollTo).
 	track *ScrollState
