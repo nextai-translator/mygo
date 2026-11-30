@@ -368,6 +368,10 @@ func (w *window) placeInitially() {
 	if o.UseContentSize && !w.captionless() {
 		w.fitContent(width, height, int32(p.Width), int32(p.Height), false, 0, 0)
 	}
+	if o.Center {
+		// Its frame computed, by what DWM shows of it, as Center.
+		w.Center()
+	}
 }
 
 // place moves the window to r, in pixels, computed in the DPI of the
