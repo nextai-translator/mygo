@@ -38,6 +38,11 @@ type Theme struct {
 	// their size in ems: 0.875.
 	Code, CodeBackground Color
 	CodeSize             float32
+	// CodePadding pads code spans' backgrounds all round, in ems, as CSS
+	// pads an inline box: across, it takes room in the line, and up and
+	// down it only paints. None by default, where the background hugs
+	// the code.
+	CodePadding float32
 
 	// BlockSpacing is the space between blocks, in ems: 0.75. ItemSpacing
 	// is that between the items of a tight list: 0.25.
