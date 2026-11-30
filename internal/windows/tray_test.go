@@ -146,3 +146,24 @@ func TestTrayMenuAt(t *testing.T) {
 		t.Error("rectangles that touch overlap")
 	}
 }
+
+// TestClassicTrayMenu keeps a classic tray menu in Win32's look and at the
+// pointer while it is open, and MyGo's look for the menus after it.
+func TestClassicTrayMenu(t *testing.T) {
+	tr := &tray{}
+	tr.SetClassicMenu(true)
+	if !tr.classic {
+		t.Fatal("SetClassicMenu(true) left the menu in MyGo's look")
+	}
+	classicMenus.Store(true)
+	if fluentMenus() {
+		t.Error("fluentMenus() = true while a classic menu is open")
+	}
+	if _, _, _, ok := tr.placement(); ok {
+		t.Error("a classic menu opens by the icon, want at the pointer")
+	}
+	classicMenus.Store(false)
+	if fluentMenus() != windows11() {
+		t.Errorf("fluentMenus() = %v after the menu closed, want %v", fluentMenus(), windows11())
+	}
+}

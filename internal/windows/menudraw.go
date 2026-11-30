@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 
@@ -87,8 +88,13 @@ const (
 	menuBarInsetY = 3
 )
 
-// fluentMenus reports whether MyGo draws the menus in Windows 11's style.
-func fluentMenus() bool { return windows11() }
+// fluentMenus reports whether MyGo draws the menus in Windows 11's style:
+// on Windows 11, but for a tray's menu that keeps Win32's look
+// (tray.SetClassicMenu) while it is open.
+func fluentMenus() bool { return windows11() && !classicMenus.Load() }
+
+// classicMenus is set while a menu that keeps Win32's look is open.
+var classicMenus atomic.Bool
 
 // menuLook is what an item MyGo draws shows.
 type menuLook struct {

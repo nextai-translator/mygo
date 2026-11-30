@@ -92,7 +92,13 @@ type tray struct {
 	template bool
 	iconDark bool
 	tipSet   bool
+	// classic is whether the menu keeps Win32's look (SetClassicMenu).
+	classic bool
 }
+
+// SetClassicMenu makes the icon's menus look as Win32 draws them, opening
+// at the pointer, as Tao's tray menus do on Windows 11.
+func (t *tray) SetClassicMenu(on bool) { t.classic = on }
 
 func (b *Backend) NewTray(_ string, h platform.TrayHandler) (platform.Tray, error) {
 	whitenTemplate = whiten
@@ -274,9 +280,14 @@ func (t *tray) PopUpMenu(m *platform.Menu) {
 	if m == nil {
 		return
 	}
+	if t.classic {
+		// The menu loop is modal, so no other menu opens before it ends.
+		classicMenus.Store(true)
+		defer classicMenus.Store(false)
+	}
 	id := t.b.menus.newOwner()
 	defer t.b.menus.drop(id)
-	pt, flags, exclude, ok := t.menuPlacement()
+	pt, flags, exclude, ok := t.placement()
 	if !ok {
 		procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 		flags, exclude = 0, nil
@@ -286,6 +297,15 @@ func (t *tray) PopUpMenu(m *platform.Menu) {
 	if cmd := t.b.trackPopup(menu, t.b.appHwnd, pt, flags, exclude); cmd != 0 {
 		t.b.menuCommand(cmd, nil)
 	}
+}
+
+// placement is where the icon's menu opens: by the icon as Windows 11's
+// own, or, for a classic menu, nowhere in particular (at the pointer).
+func (t *tray) placement() (point, uintptr, *rect, bool) {
+	if t.classic {
+		return point{}, 0, nil, false
+	}
+	return t.menuPlacement()
 }
 
 // trayMenuGap is how far from the taskbar, in DIPs, Windows 11 opens the
