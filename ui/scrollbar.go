@@ -87,6 +87,10 @@ type ScrollbarStyle struct {
 	// bar, and Active while it is dragged. Zero Thumb takes the theme's
 	// Scrollbar; zero Hover and Active take Thumb.
 	Thumb, Hover, Active Color
+	// ThumbHover colors a scroll container's thumb Hover only while the
+	// pointer is over the thumb itself, kept bars included, and keeps it
+	// its width while dragged, as Chromium's bar does on Windows.
+	ThumbHover bool
 }
 
 // Resolve returns s with its zero fields filled from t, as Painter.Scrollbar
@@ -136,6 +140,9 @@ func (s ScrollbarStyle) Resolve(t *Theme) ScrollbarStyle {
 	if s.Active != (Color{}) {
 		base.Active = s.Active
 	}
+	if s.ThumbHover {
+		base.ThumbHover = true
+	}
 	thumbWidth := base.ThumbWidth
 	if thumbWidth <= 0 {
 		thumbWidth = t.scrollbarWidth()
@@ -171,6 +178,7 @@ func (s ScrollbarStyle) Resolve(t *Theme) ScrollbarStyle {
 	return ScrollbarStyle{
 		TrackWidth: width, ThumbWidth: thumbWidth, Radius: radius, Square: base.Square, Flush: base.Flush,
 		Inset: base.Inset, Corner: base.Corner, MinLength: minLength, Track: base.Track, Thumb: thumb, Hover: hover, Active: active,
+		ThumbHover: base.ThumbHover,
 	}
 }
 

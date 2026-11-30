@@ -500,6 +500,9 @@ func (rt *engine) pointerMove(x, y float32) {
 			rt.chain = chain[:0]
 			// The pointer may have gone onto a scroll bar, or off it.
 			rt.updateCursor()
+			if moved {
+				rt.barHover()
+			}
 		}
 	}
 	if moved {
