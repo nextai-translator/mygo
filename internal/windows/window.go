@@ -526,6 +526,18 @@ func (w *window) outerSize(width, height int32, dpi int) (int32, int32) {
 	return r.Right - r.Left, r.Bottom - r.Top
 }
 
+// trackSize is the window's size in pixels for a minimum or maximum size
+// in DIPs, which bounds the page area, as GTK's does: a window with the
+// system's title bar adds its frame. A window without a caption keeps the
+// size as it is, its page all of it but for borders it hides.
+func (w *window) trackSize(width, height, dpi int) (int32, int32) {
+	x, y := toPx(width, dpi), toPx(height, dpi)
+	if w.captionless() {
+		return x, y
+	}
+	return w.outerSize(x, y, dpi)
+}
+
 // addFrame grows r, a page area in pixels, to the window around it. A window
 // without a caption has no title bar or menu bar, and keeps what
 // frameCalcSize leaves it: the borders of a resizable one, less what the
@@ -787,13 +799,16 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 		info := (*minMaxInfo)(native(lp))
 		dpi := dpiOf(w.hwnd)
 		if w.minW > 0 || w.minH > 0 {
-			info.MinTrackSize = point{toPx(w.minW, dpi), toPx(w.minH, dpi)}
+			info.MinTrackSize.X, info.MinTrackSize.Y = w.trackSize(w.minW, w.minH, dpi)
 		}
-		if w.maxW > 0 {
-			info.MaxTrackSize.X = toPx(w.maxW, dpi)
-		}
-		if w.maxH > 0 {
-			info.MaxTrackSize.Y = toPx(w.maxH, dpi)
+		if w.maxW > 0 || w.maxH > 0 {
+			x, y := w.trackSize(w.maxW, w.maxH, dpi)
+			if w.maxW > 0 {
+				info.MaxTrackSize.X = x
+			}
+			if w.maxH > 0 {
+				info.MaxTrackSize.Y = y
+			}
 		}
 		return 0, true
 	case wmSizing:
