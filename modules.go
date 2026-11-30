@@ -901,6 +901,11 @@ type TrayOptions struct {
 	ToolTip         string
 	// Menu is shown when the icon is clicked.
 	Menu *Menu
+	// ClassicMenu shows the menu on Windows 11 as Win32 draws it, at the
+	// pointer, as the tray menus of Tao apps (Tauri's) look, rather than
+	// in WinUI's look that MyGo gives its menus there. Other systems
+	// ignore it.
+	ClassicMenu bool
 }
 
 // Tray is an icon in the menu bar (macOS) or notification area.
@@ -952,6 +957,9 @@ func NewTray(opts TrayOptions) (*Tray, error) {
 		}
 		if opts.ToolTip != "" {
 			t.native.SetToolTip(opts.ToolTip)
+		}
+		if c, ok := t.native.(interface{ SetClassicMenu(bool) }); ok && opts.ClassicMenu {
+			c.SetClassicMenu(true)
 		}
 		if opts.Menu != nil {
 			t.native.SetMenu(opts.Menu.snapshot())
