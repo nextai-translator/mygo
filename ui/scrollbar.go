@@ -70,6 +70,15 @@ type ScrollbarStyle struct {
 	// Flush leaves no gap between the thumb and the ends of its track, as
 	// VS Code's scroll bar; otherwise it keeps 2 DIPs clear at each end.
 	Flush bool
+	// Inset is the gap between the thumb and each end of its track, in
+	// DIPs, as a browser's bar keeps clear of its arrow buttons. 0 is 2,
+	// or none with Flush.
+	Inset float32
+	// Corner is how much of its track each bar of a container leaves the
+	// other where both show, in DIPs, as a browser's bars leave their
+	// corner square. 0 is TrackWidth - 3, the bars overlapping by the
+	// thumb's 3 DIPs from the edge.
+	Corner float32
 	// MinLength is the shortest the thumb gets, in DIPs. 0 is 24.
 	MinLength float32
 	// Track fills the bar behind the thumb; zero paints none.
@@ -108,6 +117,12 @@ func (s ScrollbarStyle) Resolve(t *Theme) ScrollbarStyle {
 	}
 	if s.MinLength > 0 {
 		base.MinLength = s.MinLength
+	}
+	if s.Inset > 0 {
+		base.Inset = s.Inset
+	}
+	if s.Corner > 0 {
+		base.Corner = s.Corner
 	}
 	if s.Track != (Color{}) {
 		base.Track = s.Track
@@ -155,7 +170,7 @@ func (s ScrollbarStyle) Resolve(t *Theme) ScrollbarStyle {
 	}
 	return ScrollbarStyle{
 		TrackWidth: width, ThumbWidth: thumbWidth, Radius: radius, Square: base.Square, Flush: base.Flush,
-		MinLength: minLength, Track: base.Track, Thumb: thumb, Hover: hover, Active: active,
+		Inset: base.Inset, Corner: base.Corner, MinLength: minLength, Track: base.Track, Thumb: thumb, Hover: hover, Active: active,
 	}
 }
 
@@ -210,6 +225,9 @@ func (s Scrollbar) OffsetAt(start float32) float32 {
 
 // inset is the gap between the thumb and each end of its track.
 func (s ScrollbarStyle) inset() float32 {
+	if s.Inset > 0 {
+		return s.Inset
+	}
 	if s.Flush {
 		return 0
 	}
