@@ -1023,6 +1023,9 @@ type state struct {
 	barsShown bool
 	// barFlags contains the enabled scroll axes and, if any, the keep bit.
 	barFlags uint32
+	// barOver is where the last frame painted the pointer over its bars
+	// (barOver), which a pointer moving over the element alone repaints.
+	barOver uint8
 	// track is the ScrollState of the last frame's element, which events
 	// that scroll it update (scrollTo).
 	track *ScrollState

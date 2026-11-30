@@ -2107,6 +2107,24 @@ func (rt *engine) overScrollbar(id uint64) bool {
 	return g.vertical && g.vTrack.Contains(x, y) || g.horizontal && g.hTrack.Contains(x, y)
 }
 
+// barHover paints the window again when the pointer moved over a hovered
+// scroll container onto its thumb or off it, which ThumbHover colors, or a
+// bar's track: the hover stays the container's, which asks for nothing.
+func (rt *engine) barHover() {
+	for _, id := range rt.hover {
+		s := rt.states[id]
+		if s == nil || s.flags&(flagScrollX|flagScrollY) == 0 || !s.barsShown || s.barFlags == 0 || s.barStyle == nil {
+			continue
+		}
+		x, y := s.local(rt.pointerX, rt.pointerY)
+		g := s.scrollbarGeometry(s.x, s.y, s.contentW, s.contentH, s.scrollX, s.scrollY)
+		if g.over(x+s.x, y+s.y) != s.barOver {
+			rt.askLook()
+			return
+		}
+	}
+}
+
 // cursorUnknown is the cursor the engine last set while the pointer is
 // over a web view, whose page set another.
 const cursorUnknown Cursor = 255
