@@ -306,7 +306,7 @@ func (s *System) glyph(f *Font, id uint32, scale, x float32, shade Shade, opaque
 	if f == nil {
 		return GlyphImage{}
 	}
-	shade = f.shadeFor(shade)
+	shade = s.shadeFor(f, shade)
 	subpixel := opaque && s.subpixel
 	hint = !s.unhinted(hint)
 	q, n, carry := s.place(f, scale, subpixel, x)
