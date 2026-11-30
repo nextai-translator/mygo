@@ -585,6 +585,8 @@ type node struct {
 	maximizeButton bool
 	fit            Fit
 	gray           bool
+	// grayText is set by GrayscaleText.
+	grayText bool
 	// objectPos is where ObjectPosition puts the picture in its box, from
 	// its middle: 0, 0 by default.
 	objectPos [2]float32
