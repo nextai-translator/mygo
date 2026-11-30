@@ -148,6 +148,10 @@ func TestOpaqueUnderElements(t *testing.T) {
 				// Over the sidebar, out of the pane.
 				probe(c, "overflow").Absolute().Left(-50).Top(150).Width(100)
 				coreColumn(c).Background(RGB(255, 255, 255).Alpha(0.5)).Children(func() { probe(c, "translucent") })
+				// Asked for grayscale glyphs, in it and in what it holds.
+				coreColumn(c).GrayscaleText().Children(func() {
+					coreColumn(c).Background(RGB(255, 255, 255)).Children(func() { probe(c, "gray") })
+				})
 			})
 		})
 	}, 400, 300)
@@ -161,9 +165,9 @@ func TestOpaqueUnderElements(t *testing.T) {
 			}
 		}
 	}
-	frame("an opaque root", map[string]bool{"sidebar": true, "pane": true, "row": true, "overflow": true, "translucent": true})
+	frame("an opaque root", map[string]bool{"sidebar": true, "pane": true, "row": true, "overflow": true, "translucent": true, "gray": false})
 	transparent = true
-	frame("a transparent root", map[string]bool{"sidebar": false, "pane": true, "row": true, "overflow": false, "translucent": true})
+	frame("a transparent root", map[string]bool{"sidebar": false, "pane": true, "row": true, "overflow": false, "translucent": true, "gray": false})
 	// The row half out of the list's top, and so of the pane's: what shows
 	// of it is in the pane.
 	list.ScrollTo(3, Start)

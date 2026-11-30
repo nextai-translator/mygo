@@ -338,6 +338,12 @@ func (e *node) Rotate(degrees float32) *node {
 // Grayscale draws the element's image, or icon, in shades of gray.
 func (e *node) Grayscale() *node { e.gray = true; return e }
 
+// GrayscaleText draws the glyphs of the element and of all it holds with
+// grayscale antialiasing, never subpixel, even where they land on an opaque
+// background: as a browser draws the text of a layer it composites on its
+// own, such as a modal's over the page.
+func (e *node) GrayscaleText() *node { e.grayText = true; return e }
+
 // svgs holds what the engine reuses to draw SVGs: the job of drawing an
 // icon's mask, the pixels it draws them into, and the pictures of SVGs
 // drawn in their own colors.

@@ -5631,6 +5631,20 @@ func (_handle Element) Grayscale() Element {
 	return wrapElement(_node.Grayscale())
 }
 
+// GrayscaleText draws the glyphs of the element and of all it holds with
+// grayscale antialiasing, never subpixel, even where they land on an opaque
+// background: as a browser draws the text of a layer it composites on its
+// own, such as a modal's over the page.
+func (_handle Element) GrayscaleText() Element {
+	_node := _handle.node()
+	if _node == nil {
+		return Element{}
+	}
+	_ctx := _node.c
+	_ = _ctx
+	return wrapElement(_node.GrayscaleText())
+}
+
 // Grid lays the children out in a grid, as the function Grid does.
 func (_handle Element) Grid() Element {
 	_node := _handle.node()
