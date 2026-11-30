@@ -504,3 +504,42 @@ func TestTableScrollbars(t *testing.T) {
 		tt.rt.close()
 	}
 }
+
+// A style's Inset keeps the thumb that far from the ends of its track and
+// its Corner leaves the other bar that much, as a browser's bars between
+// their arrow buttons; a drag goes the thumb's whole travel to the end.
+func TestScrollbarInsetAndCorner(t *testing.T) {
+	style := ScrollbarStyle{TrackWidth: 15, ThumbWidth: 9, Inset: 18, Corner: 15, MinLength: 17}
+	var st *state
+	tt := coreNewTester(func(c *context) {
+		scroll := coreScrollBoth(c).Size(200, 100).KeepScrollbars(true).ScrollbarStyle(style).Key("target")
+		st = scroll.st
+		scroll.Children(func() { coreBox(c).Size(400, 1000) })
+	}, 240, 140)
+	defer tt.rt.close()
+	tt.Frame()
+	resolved := style.Resolve(tt.rt.c.theme)
+	if resolved.Inset != 18 || resolved.Corner != 15 {
+		t.Fatalf("Resolve dropped Inset %v or Corner %v", resolved.Inset, resolved.Corner)
+	}
+	g := scrollBars(Rect{0, 0, 200, 100}, st.barInset, 400, 1000, 0, 0, st.flags, resolved, false)
+	if g.vTrack.H != 100-15 || g.hTrack.W != 200-15 {
+		t.Fatalf("tracks %v x %v, want the corner's 15 left", g.vTrack.H, g.hTrack.W)
+	}
+	if g.v.Y != 18 || g.v.H != 17 {
+		t.Fatalf("vertical thumb at %v, %v long, want 18 and the shortest 17", g.v.Y, g.v.H)
+	}
+	if want := float32(200-15-36) * 200 / 400; g.h.X != 18 || g.h.W != want {
+		t.Fatalf("horizontal thumb at %v, %v long, want 18 and %v", g.h.X, g.h.W, want)
+	}
+	x, y := g.v.X+g.v.W/2, g.v.Y+g.v.H/2
+	tt.Press(x, y)
+	if tt.rt.scrollDrag.st != st {
+		t.Fatal("the press did not take the thumb")
+	}
+	tt.Move(x, y+(100-15-36-17))
+	tt.Release(x, y+(100-15-36-17))
+	if st.scrollY < 1000-100-0.5 {
+		t.Fatalf("dragging the thumb its travel scrolled to %v, want the end %v", st.scrollY, 1000-100)
+	}
+}

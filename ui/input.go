@@ -402,12 +402,14 @@ func (rt *engine) hoverScrolled() {
 func (rt *engine) pointerMove(x, y float32) {
 	if d := &rt.scrollDrag; d.st != nil {
 		s := d.st
-		g := d.bars(s.scrollbarStyle())
+		style := s.scrollbarStyle()
+		g := d.bars(style)
+		ends := 2 * style.inset()
 		lx, ly := s.local(x, y)
 		lx += s.x
 		ly += s.y
 		if d.horizontal {
-			if travel := g.hTrack.W - 4 - g.h.W; travel > 0 {
+			if travel := g.hTrack.W - ends - g.h.W; travel > 0 {
 				moved := lx - d.start
 				if s.rtl {
 					// The offset counts from the right.
@@ -415,7 +417,7 @@ func (rt *engine) pointerMove(x, y float32) {
 				}
 				s.scrollTo(dragTo(d.from, moved, travel, d.contentW-float64(s.w), s.contentW-float64(s.w)), s.scrollY)
 			}
-		} else if travel := g.vTrack.H - 4 - g.v.H; travel > 0 {
+		} else if travel := g.vTrack.H - ends - g.v.H; travel > 0 {
 			s.scrollTo(s.scrollX, dragTo(d.from, ly-d.start, travel, d.contentH-float64(s.h), s.contentH-float64(s.h)))
 		}
 		rt.pointerX, rt.pointerY = x, y
