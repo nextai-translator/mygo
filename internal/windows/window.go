@@ -1589,14 +1589,26 @@ func (w *window) setFullScreen(v bool, byApp bool) {
 
 func (w *window) IsFullScreen() bool { return w.fullScreen }
 
+// Center centers what DWM shows of the window in its monitor's work
+// area, as Chromium and Tao do, rather than its rectangle, which takes in
+// the invisible borders on its sides and bottom.
 func (w *window) Center() {
-	var r rect
+	var r, shown rect
 	procGetWindowRect.Call(w.hwnd, uintptr(unsafe.Pointer(&r)))
-	work := monitorWorkArea(w.monitor())
-	width, height := r.Right-r.Left, r.Bottom-r.Top
-	x := work.Left + (work.Right-work.Left-width)/2
-	y := work.Top + (work.Bottom-work.Top-height)/2
+	if hr, _, _ := procDwmGetWindowAttribute.Call(w.hwnd, dwmwaExtendedFrameBounds, uintptr(unsafe.Pointer(&shown)), unsafe.Sizeof(shown)); hr != 0 || shown.Right <= shown.Left || shown.Bottom <= shown.Top {
+		shown = r
+	}
+	x, y := centered(monitorWorkArea(w.monitor()), r, shown)
 	procSetWindowPos.Call(w.hwnd, 0, uintptr(x), uintptr(y), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
+}
+
+// centered returns where a window whose rectangle is r goes so that
+// shown, the part of it DWM draws, is centered in work.
+func centered(work, r, shown rect) (x, y int32) {
+	w, h := shown.Right-shown.Left, shown.Bottom-shown.Top
+	x = work.Left + (work.Right-work.Left-w)/2 - (shown.Left - r.Left)
+	y = work.Top + (work.Bottom-work.Top-h)/2 - (shown.Top - r.Top)
+	return x, y
 }
 
 func (w *window) SetBackgroundColor(c platform.Color) {
