@@ -29,13 +29,18 @@ func (w *window) sizingAspect(r *rect, edge uint32) {
 	dpi := dpiOf(w.hwnd)
 	frameW := (wr.Right - wr.Left) - (cr.Right - cr.Left)
 	frameH := (wr.Bottom - wr.Top) - (cr.Bottom - cr.Top)
-	// MinimumSize and MaximumSize are window sizes (WM_GETMINMAXINFO
-	// tracks them with the frame in), and the ratio's limits are content
-	// sizes: take the frame out, so a drag stops with the ratio holding
-	// at the size the app set. 0 is no limit.
+	// The ratio's limits are content sizes. MinimumSize and MaximumSize
+	// bound the page area of a window with the system's title bar
+	// (trackSize), so they are content sizes already; a window without a
+	// caption tracks them with its borders in: take those out, so a drag
+	// stops with the ratio holding at the size the app set. 0 is no limit.
+	captionless := w.captionless()
 	lim := func(v int, frame int32) int32 {
 		if v == 0 {
 			return 0
+		}
+		if !captionless {
+			return toPx(v, dpi)
 		}
 		return max(toPx(v, dpi)-frame, 1)
 	}
