@@ -252,6 +252,9 @@ func (sb *spanBuilder) addSpan(text string, src, end int, exact bool, s spanStyl
 		}
 		sp.Background = th.CodeBackground
 		sp.Radius = max(3, sp.Size/4)
+		if th.CodePadding > 0 {
+			sp.PaddingX, sp.PaddingY = th.em(th.CodePadding), th.em(th.CodePadding)
+		}
 		if !s.inLink {
 			sp.Color = th.Code
 		}

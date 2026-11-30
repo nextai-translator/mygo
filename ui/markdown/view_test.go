@@ -589,3 +589,31 @@ func TestInlineCodeSizeWithoutTheme(t *testing.T) {
 		}
 	}
 }
+
+// TestThemeCodePadding checks that Theme.CodePadding pads a code span's
+// background by ems of the body size, and that none pads it by default.
+func TestThemeCodePadding(t *testing.T) {
+	for _, pad := range []float32{0, 0.2} {
+		o := &Options{Theme: &Theme{FontSize: 16, CodePadding: pad}}
+		var st *viewState
+		ui.NewTester(func(c *ui.Context) {
+			st = *ui.Local(View(c, "Run `go` now.", o), stateKey{}, newState)
+		}, 400, 100)
+		var code *ui.Span
+		for i := range st.paras {
+			for _, pc := range st.paras[i].p.pieces {
+				for k := range pc.spans {
+					if s := &pc.spans[k]; s.Text == "go" {
+						code = s
+					}
+				}
+			}
+		}
+		if code == nil {
+			t.Fatalf("CodePadding %v: code span missing in %+v", pad, st.paras)
+		}
+		if want := pad * 16; code.PaddingX != want || code.PaddingY != want {
+			t.Errorf("CodePadding %v: span padded %v, %v, want %v", pad, code.PaddingX, code.PaddingY, want)
+		}
+	}
+}
