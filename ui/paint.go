@@ -1736,8 +1736,12 @@ func scrollBars(box Rect, inset [4]float32, w, h, x, y float32, flags uint32, st
 	width, thumb := style.TrackWidth, style.ThumbWidth
 	corner := float32(0)
 	if g.vertical && g.horizontal {
-		// The bars overlap by 3 DIPs, as the thumb's inset from the edge.
+		// The bars overlap by 3 DIPs, as the thumb's inset from the edge,
+		// unless the style sets the corner.
 		corner = max(width-3, 0)
+		if style.Corner > 0 {
+			corner = style.Corner
+		}
 	}
 	top, right, bottom, left := inset[0], inset[1], inset[2], inset[3]
 	if g.vertical {

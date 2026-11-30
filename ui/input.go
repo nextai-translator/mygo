@@ -442,12 +442,14 @@ func (rt *engine) pointerMove(x, y float32) {
 	if d := &rt.scrollDrag; d.st != nil {
 		s := d.st
 		g := s.scrollbarGeometry(s.x, s.y, d.contentW, d.contentH, s.scrollX, s.scrollY)
+		// The thumb travels its track less the inset at each end.
+		ends := 2 * s.scrollbarStyle().inset()
 		lx, ly := s.local(x, y)
-		travel := g.vTrack.H - 4 - g.v.H
+		travel := g.vTrack.H - ends - g.v.H
 		moved := ly + s.y - d.start
 		reach, now := d.contentH-float64(s.h), s.contentH-float64(s.h)
 		if d.horizontal {
-			travel = g.hTrack.W - 4 - g.h.W
+			travel = g.hTrack.W - ends - g.h.W
 			moved = lx + s.x - d.start
 			reach, now = d.contentW-float64(s.w), s.contentW-float64(s.w)
 			if s.rtl {
