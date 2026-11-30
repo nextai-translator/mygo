@@ -155,7 +155,13 @@ func place(e *node, x, y float32) {
 			placeSnapper(e)
 		}
 		if t := e.track; t != nil {
-			t.MaxX, t.MaxY = float32(mx), float32(my)
+			if fx, fy := float32(mx), float32(my); fx != t.MaxX || fy != t.MaxY {
+				// The app built this frame from the old extent, as a bar's
+				// gutter that shows only while the content overflows:
+				// build the next with the new.
+				t.MaxX, t.MaxY = fx, fy
+				e.c.rt.animating = true
+			}
 		}
 		if s.movedIn(e.c.rt.frame) {
 			// What was built read the old offset, as List's rows or the
