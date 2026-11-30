@@ -47,6 +47,12 @@ type Theme struct {
 	// ListIndent is how far list items are from their list's edge, their
 	// markers in that room, in ems: 1.6.
 	ListIndent float32
+	// ListDiscs draws the bullets of lists as a browser does by default:
+	// shapes a third of an em wide in the Text color, discs and then
+	// circles and squares for deeper lists, half an em before the item's
+	// text and across the middle of its first line, in place of muted
+	// bullet characters in the middle of the marker's room.
+	ListDiscs bool
 
 	// QuoteBar colors the bar along block quotes, QuoteBarWidth DIPs
 	// wide (3), and QuoteText their text.
