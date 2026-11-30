@@ -247,6 +247,39 @@ func TestFlat(t *testing.T) {
 	}
 }
 
+// TestFontSmoothingOff draws text of every shade as Flat while font
+// smoothing is off, and thick text still thick.
+func TestFontSmoothingOff(t *testing.T) {
+	s := newSystem()
+	l := s.Layout(Params{Text: "O", Style: Style{Size: 13}})
+	g := l.Lines[0].Glyphs[0]
+	ink := func(shade Shade) (n int) {
+		img := s.Glyph(g.Font, g.ID, 2, 0, shade, false)
+		for y := range int(img.H) {
+			for x := range int(img.W) {
+				n += int(s.MaskAtlas.Pix[(int(img.Y)+y)*s.MaskAtlas.W+int(img.X)+x])
+			}
+		}
+		return n
+	}
+	flat, thick := ink(Flat), ink(Thick)
+	s.SetFontSmoothing(false)
+	for shade := range Shade(Shades) {
+		if n := ink(shade); n != flat {
+			t.Errorf("shade %d has ink %d with smoothing off, flat text %d", shade, n, flat)
+		}
+	}
+	if n := ink(Thick); n != thick {
+		t.Errorf("thick text has ink %d with smoothing off, %d with it on", n, thick)
+	}
+	s.SetFontSmoothing(true)
+	if g.Font.shaded && runtime.GOOS == "darwin" {
+		if n := ink(Shades - 1); n == flat {
+			t.Errorf("the lightest shade has flat text's ink %d with smoothing on again", n)
+		}
+	}
+}
+
 // square draws a w×w mask filled with v.
 func square(w int, v byte, calls *int) func() (int, int, []byte) {
 	return func() (int, int, []byte) {
@@ -1827,4 +1860,48 @@ func sameLayout(a, b *Layout) bool {
 		}
 	}
 	return true
+}
+
+// TestRoundBaselines puts a baseline on the nearest pixel once the app
+// asks, where macOS puts it on the pixel at or below.
+func TestRoundBaselines(t *testing.T) {
+	s := newSystem()
+	defer s.SetRoundBaselines(false)
+	s.SetRoundBaselines(true)
+	if got := s.Baseline(10.2); got != 10 {
+		t.Errorf("baseline 10.2 rounds to %v, want 10", got)
+	}
+	if got := s.Baseline(10.6); got != 11 {
+		t.Errorf("baseline 10.6 rounds to %v, want 11", got)
+	}
+	s.SetRoundBaselines(false)
+	if want := s.engine().baseline(10.2); s.Baseline(10.2) != want {
+		t.Errorf("baseline 10.2 is %v with rounding off, want the engine's %v", s.Baseline(10.2), want)
+	}
+	if runtime.GOOS == "darwin" && s.Baseline(10.2) != 11 {
+		t.Errorf("baseline 10.2 is %v on macOS, want 11", s.Baseline(10.2))
+	}
+}
+
+func TestSystemFontLanguage(t *testing.T) {
+	s := newSystem()
+	defer s.SetSystemFontLanguage("")
+	advance := func(text string, size float32, weight int) float32 {
+		l := s.Shape(Params{Text: text, Style: Style{Size: size, Weight: weight}, NoWrap: true, KeepSpaces: true})
+		if len(l.Lines) == 0 || len(l.Lines[0].Glyphs) == 0 {
+			t.Fatalf("%q shaped nothing", text)
+		}
+		return l.Lines[0].Glyphs[0].Advance
+	}
+	// Each language at its own size, as the fonts made are kept by style.
+	s.SetSystemFontLanguage("zh-Hans")
+	zh := advance("·", 17, 400) / 17
+	s.SetSystemFontLanguage("en")
+	en := advance("·", 19, 400) / 19
+	if runtime.GOOS == "darwin" && en >= zh {
+		t.Errorf("· is %v em for en, want narrower than its %v em for zh-Hans", en, zh)
+	}
+	if regular, bold := advance("a", 13, 400), advance("a", 13, 700); bold <= regular {
+		t.Errorf("a is %v bold, want wider than its regular %v", bold, regular)
+	}
 }

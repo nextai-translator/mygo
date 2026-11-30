@@ -69,7 +69,7 @@ func (s *System) GlyphRun(f *Font, ids []uint32, xs []float32, scale float32, sh
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	shade = f.shadeFor(shade)
+	shade = s.shadeFor(f, shade)
 	subpixel := opaque && s.subpixel
 	origin := math.Floor(float64(xs[0]))
 	var key strings.Builder

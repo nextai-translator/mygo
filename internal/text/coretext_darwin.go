@@ -112,6 +112,8 @@ var ct struct {
 	fontWithTraits        func(font uintptr, size float64, matrix uintptr, value, mask uint32) uintptr
 	fontWithAttrs         func(font uintptr, size float64, matrix, desc uintptr) uintptr
 	descriptorWithAttrs   func(attrs uintptr) uintptr
+	fontCopyDescriptor    func(font uintptr) uintptr
+	descriptorCopyAttrs   func(desc, attrs uintptr) uintptr
 	descriptorMatching    func(desc, mandatory uintptr) uintptr
 	descriptorAttribute   func(desc, name uintptr) uintptr
 	descriptorsFromData   func(data uintptr) uintptr
@@ -251,6 +253,8 @@ func loadCoreText() error {
 	bind(text, &ct.uiFontForLanguage, "CTFontCreateUIFontForLanguage")
 	bind(text, &ct.fontWithTraits, "CTFontCreateCopyWithSymbolicTraits")
 	bind(text, &ct.fontWithAttrs, "CTFontCreateCopyWithAttributes")
+	bind(text, &ct.fontCopyDescriptor, "CTFontCopyFontDescriptor")
+	bind(text, &ct.descriptorCopyAttrs, "CTFontDescriptorCreateCopyWithAttributes")
 	bind(text, &ct.descriptorWithAttrs, "CTFontDescriptorCreateWithAttributes")
 	bind(text, &ct.descriptorMatching, "CTFontDescriptorCreateMatchingFontDescriptor")
 	bind(text, &ct.descriptorAttribute, "CTFontDescriptorCopyAttribute")
@@ -588,7 +592,10 @@ func (e *coreText) systemFont(size float32, weight int, italic, mono bool) uintp
 		sel = "monospacedSystemFontOfSize:weight:"
 	}
 	var font uintptr
-	if cls := objc.ID(objc.GetClass("NSFont")); cls != 0 && objc.Send[bool](cls, objc.RegisterName("respondsToSelector:"), objc.RegisterName(sel)) {
+	if lang := systemFontLanguage(); lang != "" && !mono {
+		font = uiFontFor(lang, size, weight)
+	}
+	if cls := objc.ID(objc.GetClass("NSFont")); font == 0 && cls != 0 && objc.Send[bool](cls, objc.RegisterName("respondsToSelector:"), objc.RegisterName(sel)) {
 		if font = uintptr(cls.Send(objc.RegisterName(sel), float64(size), nsWeight(weight))); font != 0 {
 			ct.retain(font)
 		}
@@ -607,6 +614,36 @@ func (e *coreText) systemFont(size float32, weight int, italic, mono bool) uintp
 		}
 	}
 	return font
+}
+
+// uiFontFor returns the system font made for a language, of a weight,
+// owned, or 0: the language picks the fonts of the characters scripts
+// share, as WebKit's system-ui follows a page's lang.
+func uiFontFor(lang string, size float32, weight int) uintptr {
+	name := cfString(lang)
+	defer ct.release(name)
+	base := ct.uiFontForLanguage(ctFontUIFontSystem, float64(size), name)
+	if base == 0 {
+		return 0
+	}
+	defer ct.release(base)
+	desc := ct.fontCopyDescriptor(base)
+	if desc == 0 {
+		return 0
+	}
+	defer ct.release(desc)
+	w := cfFloat(nsWeight(weight))
+	defer ct.release(w)
+	traits := cfDictionary([]uintptr{ct.weightTrait}, []uintptr{w})
+	defer ct.release(traits)
+	attrs := cfDictionary([]uintptr{ct.traitsAttribute}, []uintptr{traits})
+	defer ct.release(attrs)
+	weighted := ct.descriptorCopyAttrs(desc, attrs)
+	if weighted == 0 {
+		return 0
+	}
+	defer ct.release(weighted)
+	return ct.fontWithDescriptor(weighted, float64(size), 0)
 }
 
 // named returns a font of a family the system has, owned, or 0.
@@ -1291,8 +1328,14 @@ func (e *coreText) positions(f *Font, scale float32, _ bool) (int, bool) {
 
 // baseline is the whole pixel at or below y: Core Graphics draws a glyph
 // from the pixel below its pen in its y-up space, as AppKit does on
-// flipped views.
-func (e *coreText) baseline(y float32) float32 { return float32(math.Ceil(float64(y) - 1e-3)) }
+// flipped views. After SetRoundBaselines it is the nearest, as WebKit
+// places text.
+func (e *coreText) baseline(y float32) float32 {
+	if roundBaselines.Load() {
+		return float32(math.Round(float64(y)))
+	}
+	return float32(math.Ceil(float64(y) - 1e-3))
+}
 
 // textParams leaves coverage as it is: Core Graphics blends text in sRGB
 // space, as renderers do, without subpixels since macOS 10.14.
