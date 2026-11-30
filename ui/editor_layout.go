@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -34,6 +35,16 @@ func (ed *editor) caretRect(st *state) Rect {
 	return Rect{st.x + ed.originX + x - ed.scrollX, st.y + ed.originY + y, 1, h}
 }
 
+// passwordMask stands for each character of a password. On macOS WebKit
+// spaces its dots as the system font's Z notation spot, a bigger dot than
+// the bullet; elsewhere the bullet.
+var passwordMask = func() string {
+	if runtime.GOOS == "darwin" {
+		return "\u2981"
+	}
+	return "•"
+}()
+
 // displayText returns what the input shows: the text with the
 // composition at the caret, bullets for a password.
 func (ed *editor) displayText() string {
@@ -43,7 +54,7 @@ func (ed *editor) displayText() string {
 		t = t[:at] + ed.compose + t[at:]
 	}
 	if ed.password {
-		return strings.Repeat("•", utf8.RuneCountInString(t))
+		return strings.Repeat(passwordMask, utf8.RuneCountInString(t))
 	}
 	return t
 }
