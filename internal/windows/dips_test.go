@@ -251,3 +251,34 @@ func overlap(a, b platform.Rect) (int, int) {
 	return max(0, min(a.X+a.Width, b.X+b.Width)-max(a.X, b.X)),
 		max(0, min(a.Y+a.Height, b.Y+b.Height)-max(a.Y, b.Y))
 }
+
+// TestKeepPixels checks that bounds whose position or size are a window's
+// own, in DIPs at its DPI, keep its pixels: a window 1431 by 799 pixels
+// at 250% is 572 by 320 DIPs, which convert back to 1430 by 800, and a
+// move must not resize it.
+func TestKeepPixels(t *testing.T) {
+	s := newDIPSpace([]screenDisplay{display(0, 0, 6400, 2700, 240), display(6400, 0, 1920, 1080, 96)}, 96)
+	cur := platform.Rect{X: 2483, Y: 1645, Width: 1431, Height: 799}
+	d := s.rectToDIP(cur)
+
+	moved := d
+	moved.X, moved.Y = 100, 200
+	p, i := s.rectToPixels(moved)
+	if got := s.keepPixels(moved, p, i, cur, 0); got.Width != cur.Width || got.Height != cur.Height || got.X != p.X || got.Y != p.Y {
+		t.Errorf("a move: got %+v, want %+v's size at %d, %d", got, cur, p.X, p.Y)
+	}
+
+	resized := d
+	resized.Width = 400
+	p, i = s.rectToPixels(resized)
+	if got := s.keepPixels(resized, p, i, cur, 0); got.X != cur.X || got.Y != cur.Y || got.Width != 1000 || got.Height != cur.Height {
+		t.Errorf("a resize: got %+v, want 1000 wide at %+v's place and height", got, cur)
+	}
+
+	other := d
+	other.X = 6400 + 100 // on the 100% display
+	p, i = s.rectToPixels(other)
+	if got := s.keepPixels(other, p, i, cur, 0); got != p {
+		t.Errorf("onto another DPI: got %+v, want %+v", got, p)
+	}
+}

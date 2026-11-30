@@ -149,6 +149,31 @@ func (s dipSpace) rectToPixels(r platform.Rect) (platform.Rect, int) {
 	return s.toPixelsOn(order[0], r), order[0]
 }
 
+// keepPixels returns p, r's pixels on display i (rectToPixels), with
+// what r leaves as cur has it in cur's pixels, cur being on display j: a
+// coordinate or a side whose DIPs are cur's, at cur's DPI, stays cur's,
+// which the rounded DIPs converted back may miss by a pixel. Moving a
+// window then keeps its size, and resizing it keeps its place.
+func (s dipSpace) keepPixels(r, p platform.Rect, i int, cur platform.Rect, j int) platform.Rect {
+	if s.dpiOf(i) != s.dpiOf(j) {
+		return p
+	}
+	d := s.toDIPOn(j, cur)
+	if d.X == r.X {
+		p.X = cur.X
+	}
+	if d.Y == r.Y {
+		p.Y = cur.Y
+	}
+	if d.Width == r.Width {
+		p.Width = cur.Width
+	}
+	if d.Height == r.Height {
+		p.Height = cur.Height
+	}
+	return p
+}
+
 // pointToDIP converts a pixel of the screen, such as the cursor's, to the
 // DIP it is in, in the scale of the display it is on, or the nearest: a
 // pixel of a display is in its DIPs, its last one too.
