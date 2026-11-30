@@ -890,6 +890,9 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 		// and a letter (lp the letter) open the menu of the letter; Alt and
 		// Space open the window menu. WebView2 passes no Alt+letter on: the
 		// letters come from native UI only.
+		if w.quietKeyMenu(wp, lp) {
+			return 0, true
+		}
 		if wp&0xFFF0 == scKeyMenu && lp != ' ' && w.hmenu != 0 {
 			if w.barless() {
 				w.popupMenuBar(lp)
@@ -1854,6 +1857,14 @@ func glassMargins(fromBottom bool, height int32) margins {
 
 // hasAppMenu tells whether the window shows the application menu in its
 // menu bar: flyouts and panels show none.
+// quietKeyMenu reports whether Alt or F10 alone (SC_KEYMENU, lp 0) does
+// nothing in the window: one the app draws, with no menu bar. Windows would
+// take the keyboard and the pointer to its window menu, unseen, where hover
+// stops and Escape only leaves it, while a WebView2 window keeps both.
+func (w *window) quietKeyMenu(wp, lp uintptr) bool {
+	return wp&0xFFF0 == scKeyMenu && lp == 0 && w.hmenu == 0 && w.surface != nil
+}
+
 func (w *window) hasAppMenu() bool { return w.opts.Flyout == nil && !w.opts.Panel }
 
 func (w *window) SetMenu(m *platform.Menu) {
