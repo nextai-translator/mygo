@@ -1410,12 +1410,13 @@ func (v *view) report(ev ui.InputEvent) bool {
 // three rows on macOS and Linux, and on Windows as many as its "lines to
 // scroll" setting asks, 3 unless changed, as Windows Terminal does. The
 // DIPs are what the backends send: 40 a line on macOS (internal/darwin),
-// 50 a step on Linux (internal/linux), and 33 a line of the setting on
-// Windows (internal/windows), where a notch sends that many lines.
+// 50 a step on Linux (internal/linux), and a third of 100 a line of the
+// setting on Windows (internal/windows), where a notch sends that many
+// lines, always whole ones.
 func wheelRows(dy float32, goos string) float32 {
 	switch goos {
 	case "windows":
-		return dy / 33
+		return float32(math.Round(float64(dy) * 3 / 100))
 	case "linux":
 		return dy / 50 * 3
 	}

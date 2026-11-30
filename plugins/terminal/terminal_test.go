@@ -2038,7 +2038,7 @@ func TestPasteImage(t *testing.T) {
 func hostNotch() float32 {
 	switch runtime.GOOS {
 	case "windows":
-		return 3 * 33 // 3 lines to scroll, 33 DIPs a line
+		return 100 // 3 lines to scroll, a third of 100 DIPs a line
 	case "linux":
 		return 50
 	}
@@ -2046,7 +2046,7 @@ func hostNotch() float32 {
 }
 
 // TestWheelRows: a notch of a mouse wheel scrolls three rows on every
-// platform at its defaults, though their backends send it as 40, 50 or 99
+// platform at its defaults, though their backends send it as 40, 50 or 100
 // DIPs, and on Windows follows "lines to scroll": a notch at one line is a
 // row (#783).
 func TestWheelRows(t *testing.T) {
@@ -2055,11 +2055,11 @@ func TestWheelRows(t *testing.T) {
 		dy   float32
 		want float32
 	}{
-		{"windows", 99, 3},   // a notch at 3 lines
-		{"windows", -99, -3}, // and up
-		{"windows", 33, 1},   // a notch at 1 line
-		{"windows", 66, 2},   // two notches at 1 line, or one at 2
-		{"windows", 165, 5},  // a notch at 5 lines
+		{"windows", 100, 3},       // a notch at 3 lines
+		{"windows", -100, -3},     // and up
+		{"windows", 100.0 / 3, 1}, // a notch at 1 line
+		{"windows", 200.0 / 3, 2}, // two notches at 1 line, or one at 2
+		{"windows", 500.0 / 3, 5}, // a notch at 5 lines
 		{"darwin", 40, 3},
 		{"darwin", -80, -6}, // a line accelerated to two
 		{"linux", 50, 3},
