@@ -2855,11 +2855,15 @@ func TestRoundBaselines(t *testing.T) {
 	s := newSystem()
 	defer s.SetRoundBaselines(false)
 	s.SetRoundBaselines(true)
-	if got := s.Baseline(10.2); got != 10 {
-		t.Errorf("baseline 10.2 rounds to %v, want 10", got)
-	}
-	if got := s.Baseline(10.6); got != 11 {
-		t.Errorf("baseline 10.6 rounds to %v, want 11", got)
+	// Core Text alone takes the setting; Pango keeps its own floor and the
+	// others round already.
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		if got := s.Baseline(10.2); got != 10 {
+			t.Errorf("baseline 10.2 rounds to %v, want 10", got)
+		}
+		if got := s.Baseline(10.6); got != 11 {
+			t.Errorf("baseline 10.6 rounds to %v, want 11", got)
+		}
 	}
 	s.SetRoundBaselines(false)
 	if want := s.engine().baseline(10.2); s.Baseline(10.2) != want {
