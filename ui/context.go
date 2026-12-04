@@ -935,9 +935,11 @@ type state struct {
 	cursor           Cursor
 	// tip marks an element with a tooltip (TooltipBase), which shows once
 	// the pointer has rested on it for tipDelay, or at once within tipWarm
-	// of another going: its theme's TooltipDelay.
-	tip               bool
-	tipDelay, tipWarm time.Duration
+	// of another going (never where it is negative), and stays tipHide
+	// after the pointer leaves: its theme's TooltipDelay, TooltipWarm and
+	// TooltipHideDelay.
+	tip                        bool
+	tipDelay, tipWarm, tipHide time.Duration
 	// popped is the last frame a popup attached to the element showed in
 	// (popupShows): a menu, a popover or a select's options, while which
 	// its tip does not show.

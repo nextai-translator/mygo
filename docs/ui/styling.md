@@ -290,8 +290,11 @@ t.Inverse, t.InverseText = ui.Hex("#3f3f46"), ui.Hex("#fafafa")
 ```
 
 `TooltipDelay` is how long the pointer rests on an element before its
-tooltip shows, 0.6 seconds when left zero (see
-[Tooltip](tooltip.md#the-delay)).
+tooltip shows, 0.6 seconds when left zero; `TooltipWarm`, how soon after
+a tip goes the next one shows at once (two thirds of the delay when left
+zero, never when negative); and `TooltipHideDelay`, how long a tip stays
+after the pointer leaves (at once when left zero). See
+[Tooltip](tooltip.md#the-delay).
 
 In a window that is not the one the user's input goes to, the widgets
 fade their accent to gray, as AppKit fades an inactive window's (see

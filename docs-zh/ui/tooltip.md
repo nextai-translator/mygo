@@ -34,6 +34,13 @@ t.TooltipDelay = 300 * time.Millisecond
 c.SetTheme(&t)
 ```
 
+`TooltipWarm` 单独设置这个时间窗口：负值表示关闭，每个提示都要等满延迟。`TooltipHideDelay` 让指针离开元素后提示再停留一会儿，默认立即消失；在这段时间内指针回到元素上，提示会保留，按下指针、按 Escape 或另一个提示出现时则立即消失。两者合用，提示的时机与 Base Web 的 `StatefulTooltip` 一致：
+
+```go
+t.TooltipWarm = -1
+t.TooltipHideDelay = 200 * time.Millisecond
+```
+
 若只用于窗口的一部分，例如工具栏，就在 `ui.Themed` 中用那个主题构建它（见[窗口一部分的主题](styling.md#窗口一部分的主题)）；每个元素的提示会按构建它时所用的主题等待。
 
 ## 无外观

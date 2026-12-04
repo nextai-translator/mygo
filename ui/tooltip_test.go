@@ -473,6 +473,237 @@ func TestTooltipDelay(t *testing.T) {
 	}
 }
 
+// TestTooltipDelays checks how a theme's TooltipDelay, TooltipWarm and
+// TooltipHideDelay resolve, the zero values keeping MyGo's timing.
+func TestTooltipDelays(t *testing.T) {
+	ms := time.Millisecond
+	for _, c := range []struct {
+		delay, warm, hide             time.Duration
+		wantDelay, wantWarm, wantHide time.Duration
+	}{
+		{0, 0, 0, 600 * ms, 400 * ms, 0},
+		{300 * ms, 0, 0, 300 * ms, 200 * ms, 0},
+		{-1, 0, 0, 0, 0, 0},
+		{0, -1, 0, 600 * ms, -1, 0},
+		{0, -time.Second, 0, 600 * ms, -1, 0},
+		{0, 100 * ms, 0, 600 * ms, 100 * ms, 0},
+		{0, 0, 200 * ms, 600 * ms, 400 * ms, 200 * ms},
+		{0, 0, -1, 600 * ms, 400 * ms, 0},
+	} {
+		th := Theme{TooltipDelay: c.delay, TooltipWarm: c.warm, TooltipHideDelay: c.hide}
+		d, w, h := th.tooltipDelay()
+		if d != c.wantDelay || w != c.wantWarm || h != c.wantHide {
+			t.Errorf("delay %v, warm %v, hide %v: got %v, %v, %v; want %v, %v, %v",
+				c.delay, c.warm, c.hide, d, w, h, c.wantDelay, c.wantWarm, c.wantHide)
+		}
+	}
+}
+
+// TestTooltipHideDelay checks that the theme's TooltipHideDelay keeps a tip
+// for a while after the pointer leaves its element, as Base Web's
+// onMouseLeaveDelay does, and that the pointer coming back keeps it, while
+// a press or another tip hides it at once; elements outside the theme hide
+// theirs at once.
+func TestTooltipHideDelay(t *testing.T) {
+	tt, now := clockTester(func(c *context) {
+		th := *c.Theme()
+		th.TooltipHideDelay = 200 * time.Millisecond
+		coreColumn(c).Padding(80, 40).Gap(20).Children(func() {
+			coreButton(c, "Default").Label("default").Tooltip("The default delay")
+			coreThemed(c, &th).Gap(20).Children(func() {
+				coreButton(c, "Save").Label("save").Tooltip("Saves the file")
+				coreButton(c, "Open").Label("open").Tooltip("Opens a file")
+			})
+		})
+	}, 400, 400)
+	tick := ticker(tt, now)
+	rest := func(label string) {
+		r, _ := tt.Find(label)
+		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tick(16 * time.Millisecond)
+	}
+	away := func() {
+		tt.Move(390, 390)
+		tick(16 * time.Millisecond)
+	}
+	gone := func() {
+		tt.Move(390, 390)
+		tick(10 * time.Second)
+	}
+
+	rest("save")
+	tick(time.Second)
+	if !tt.HasText("Saves the file") {
+		t.Fatalf("no tip once the pointer rested; texts %q", tt.Texts())
+	}
+	away()
+	tick(150 * time.Millisecond)
+	if !tt.HasText("Saves the file") {
+		t.Fatal("the tip goes before 0.2 seconds after the pointer left")
+	}
+	tick(50 * time.Millisecond)
+	if tt.HasText("Saves the file") {
+		t.Fatal("the tip stays more than 0.2 seconds after the pointer left")
+	}
+
+	// Coming back within the delay keeps it, and it stays while the
+	// pointer rests there, however long.
+	gone()
+	rest("save")
+	tick(time.Second)
+	away()
+	tick(100 * time.Millisecond)
+	rest("save")
+	if !tt.HasText("Saves the file") {
+		t.Fatal("the tip goes as the pointer comes back")
+	}
+	tick(time.Second)
+	if !tt.HasText("Saves the file") {
+		t.Fatal("the tip goes while the pointer rests on its element again")
+	}
+	// And leaving again starts the delay over.
+	away()
+	tick(150 * time.Millisecond)
+	if !tt.HasText("Saves the file") {
+		t.Fatal("the tip goes at once as the pointer leaves a second time")
+	}
+
+	// A press elsewhere hides it at once.
+	gone()
+	rest("save")
+	tick(time.Second)
+	away()
+	tt.Press(390, 390)
+	tick(16 * time.Millisecond)
+	tt.Release(390, 390)
+	if tt.HasText("Saves the file") {
+		t.Error("the tip stays after a press elsewhere")
+	}
+
+	// Another tip showing replaces it.
+	gone()
+	rest("save")
+	tick(time.Second)
+	rest("open")
+	if !tt.HasText("Opens a file") || tt.HasText("Saves the file") {
+		t.Errorf("moving along: texts %q", tt.Texts())
+	}
+
+	// Escape hides it at once, and it stays hidden.
+	gone()
+	rest("save")
+	tick(time.Second)
+	away()
+	tt.Key(0, KeyEscape)
+	tick(16 * time.Millisecond)
+	tick(16 * time.Millisecond)
+	if tt.HasText("Saves the file") {
+		t.Error("the tip stays after Escape")
+	}
+
+	// Outside the theme the tip goes at once, as before.
+	gone()
+	rest("default")
+	tick(time.Second)
+	if !tt.HasText("The default delay") {
+		t.Fatalf("no tip after the default delay; texts %q", tt.Texts())
+	}
+	away()
+	if tt.HasText("The default delay") {
+		t.Error("an element outside the theme keeps its tip after the pointer left")
+	}
+}
+
+// TestTooltipWarm checks that a negative TooltipWarm has every tip wait
+// its delay, even right after another went, as Base Web's tooltips do,
+// and that a positive one sets the time within which the next shows at
+// once.
+func TestTooltipWarm(t *testing.T) {
+	var warm, hide time.Duration
+	tt, now := clockTester(func(c *context) {
+		th := *c.Theme()
+		th.TooltipWarm, th.TooltipHideDelay = warm, hide
+		coreColumn(c).Padding(80, 40).Gap(20).Children(func() {
+			coreThemed(c, &th).Gap(20).Children(func() {
+				coreButton(c, "Save").Label("save").Tooltip("Saves the file")
+				coreButton(c, "Open").Label("open").Tooltip("Opens a file")
+			})
+		})
+	}, 400, 400)
+	tick := ticker(tt, now)
+	rest := func(label string) {
+		r, _ := tt.Find(label)
+		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tick(16 * time.Millisecond)
+	}
+	gone := func() {
+		tt.Move(390, 390)
+		tick(10 * time.Second)
+	}
+
+	// Off: moving straight from one to the next waits the 0.6 seconds.
+	warm = -1
+	tt.Frame()
+	rest("save")
+	tick(time.Second)
+	if !tt.HasText("Saves the file") {
+		t.Fatalf("no tip once the pointer rested; texts %q", tt.Texts())
+	}
+	rest("open")
+	if tt.HasText("Opens a file") || tt.HasText("Saves the file") {
+		t.Errorf("moving along with no warm time: texts %q", tt.Texts())
+	}
+	tick(500 * time.Millisecond)
+	if tt.HasText("Opens a file") {
+		t.Error("the next tip shows before its delay")
+	}
+	tick(100 * time.Millisecond)
+	if !tt.HasText("Opens a file") {
+		t.Errorf("no tip after the delay; texts %q", tt.Texts())
+	}
+
+	// Off, with a hide delay, as Base Web's StatefulTooltip: the tip left
+	// stays 0.2 seconds, and the next one waits its delay all the same.
+	gone()
+	hide = 200 * time.Millisecond
+	tt.Frame()
+	rest("save")
+	tick(time.Second)
+	rest("open")
+	if !tt.HasText("Saves the file") || tt.HasText("Opens a file") {
+		t.Errorf("just after moving along: texts %q", tt.Texts())
+	}
+	tick(250 * time.Millisecond)
+	if tt.HasText("Saves the file") || tt.HasText("Opens a file") {
+		t.Errorf("0.25 seconds after moving along: texts %q", tt.Texts())
+	}
+	tick(350 * time.Millisecond)
+	if !tt.HasText("Opens a file") {
+		t.Errorf("no tip after the delay; texts %q", tt.Texts())
+	}
+
+	// A warm time of its own: 0.1 seconds.
+	gone()
+	warm, hide = 100*time.Millisecond, 0
+	tt.Frame()
+	rest("save")
+	tick(time.Second)
+	tt.Move(390, 390)
+	tick(16 * time.Millisecond)
+	tick(50 * time.Millisecond)
+	rest("open")
+	if !tt.HasText("Opens a file") {
+		t.Errorf("the next tip waits within the warm time; texts %q", tt.Texts())
+	}
+	tt.Move(390, 390)
+	tick(16 * time.Millisecond)
+	tick(200 * time.Millisecond)
+	rest("save")
+	if tt.HasText("Saves the file") {
+		t.Error("the next tip shows at once after the warm time")
+	}
+}
+
 // TestTooltipHidesWithMenu checks that a button's tip goes as its menu or
 // popover opens, however it opens, and stays hidden while it shows, even
 // as the pointer comes back to the button, and as the menu closes, until

@@ -138,7 +138,7 @@ c.SetTheme(&t)
 t.Inverse, t.InverseText = ui.Hex("#3f3f46"), ui.Hex("#fafafa")
 ```
 
-`TooltipDelay` 是指针在元素上停留多久后显示其工具提示，留零时为 0.6 秒（参见[工具提示](tooltip.md#延迟)）。
+`TooltipDelay` 是指针在元素上停留多久后显示其工具提示，留零时为 0.6 秒；`TooltipWarm` 是一个提示消失后多久内下一个提示立即显示（留零时为延迟的三分之二，负值表示从不）；`TooltipHideDelay` 是指针离开后提示停留多久（留零时立即消失）。参见[工具提示](tooltip.md#延迟)。
 
 在不是接收用户输入的窗口中，控件会把强调色淡化为灰色，如 AppKit 淡化非活动窗口那样（参见[活动和非活动窗口](windows.md#活动与非活动窗口)）：选中的行、勾选的控件、滑块和进度条用 `InactiveAccent` 填充，留零时是一种能让 `AccentText` 醒目的灰色，主按钮看起来则与其他按钮一样。一个希望在每个窗口中都保留强调色的主题，把它设置为强调色：
 

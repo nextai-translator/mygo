@@ -32,6 +32,10 @@ type tooltips struct {
 	dismissed uint64
 	// lastShown is when a tip last showed, or went.
 	lastShown time.Time
+	// leaving is the element whose tip still shows after the pointer left
+	// it at leftAt, for its theme's TooltipHideDelay.
+	leaving uint64
+	leftAt  time.Time
 	// pending holds the Tooltip modifiers queued during the view pass so
 	// they run after any chained Key.
 	pending []pendingTip
@@ -50,7 +54,8 @@ type pendingTip struct {
 // 0.6 seconds, at once as anchor gets the keyboard focus from the
 // keyboard, and at once too within 0.4 seconds of another tip going, as
 // the pointer moves along a toolbar; the theme's TooltipDelay changes
-// both. It goes as the pointer leaves anchor
+// both, and its TooltipWarm the second. It goes as the pointer leaves
+// anchor (its TooltipHideDelay after, where the theme sets one)
 // or presses it, as a menu or popover of anchor opens, and with Escape,
 // until the pointer comes back or the focus does; it does not show while
 // that menu or popover shows. Over elements inside one another, the
@@ -83,7 +88,7 @@ func tooltipBase(c *context, anchor *node, fn func(tip *node)) (*node, bool) {
 	anchor.tip = true
 	// The theme the anchor builds with sets how long the pointer rests on
 	// it, which showTooltip reads from its state.
-	anchor.st.tipDelay, anchor.st.tipWarm = c.theme.tooltipDelay()
+	anchor.st.tipDelay, anchor.st.tipWarm, anchor.st.tipHide = c.theme.tooltipDelay()
 	rt := c.rt
 	// A press or a click on the anchor, by the pointer, the keys or
 	// assistive technology, hides its tip, as Base UI's closeOnClick: a
@@ -204,6 +209,7 @@ func (rt *engine) showTooltip(c *context) uint64 {
 		// The tip of the last frame showed until now.
 		t.lastShown = now
 	}
+	prev, prevByFocus := t.shown, t.byFocus
 	tipped := func(id uint64) bool {
 		s := rt.states[id]
 		return s != nil && s.tip && s.flags&flagDisabled == 0
@@ -238,7 +244,19 @@ func (rt *engine) showTooltip(c *context) uint64 {
 	if focus != t.focus {
 		t.focus, t.focusSince = focus, now
 	}
-	if t.dismissed != hover && t.dismissed != focus {
+	// The pointer left the element whose tip showed under it: the tip
+	// stays for its theme's TooltipHideDelay, and the pointer coming back
+	// in that time keeps it showing, without a new delay.
+	if prev != 0 && !prevByFocus && hover != prev && t.leaving != prev {
+		if s := rt.states[prev]; s != nil && s.tipHide > 0 {
+			t.leaving, t.leftAt = prev, now
+		}
+	}
+	back := t.leaving != 0 && hover == t.leaving && t.stays(rt, now)
+	if hover == t.leaving {
+		t.leaving = 0
+	}
+	if t.dismissed != hover && t.dismissed != focus && t.dismissed != t.leaving {
 		t.dismissed = 0
 	}
 	if rt.pressed != nil && hover != 0 && !rt.states[hover].keepsTip() {
@@ -248,7 +266,7 @@ func (rt *engine) showTooltip(c *context) uint64 {
 	// one, shows no tip: the pointer coming back to a menu button while
 	// its menu shows, or the focus coming back to it as the menu closes,
 	// leaves it hidden until they leave it.
-	for _, id := range [2]uint64{hover, focus} {
+	for _, id := range [3]uint64{hover, focus, t.leaving} {
 		if s := rt.states[id]; id != 0 && s != nil && s.popped != 0 && s.popped+1 >= rt.frame {
 			t.dismissed = id
 		}
@@ -259,20 +277,46 @@ func (rt *engine) showTooltip(c *context) uint64 {
 	if focus == t.dismissed {
 		focus = 0
 	}
+	// The tip the pointer left, while it stays: a press anywhere hides it,
+	// as do its element going or being dismissed.
+	var leaving uint64
+	if t.leaving != 0 {
+		if t.leaving == t.dismissed || rt.pressed != nil || len(rt.downs) > 0 || !t.stays(rt, now) {
+			t.leaving = 0
+		} else {
+			leaving = t.leaving
+		}
+	}
 	t.shown, t.byFocus = 0, false
 	switch {
 	case focus != 0 && (hover == 0 || !t.focusSince.Before(t.hoverSince)):
 		t.shown, t.byFocus = focus, true
 	case hover != 0:
 		s := rt.states[hover]
-		warm := !t.lastShown.IsZero() && t.hoverSince.Sub(t.lastShown) <= s.tipWarm
-		if wait := s.tipDelay - now.Sub(t.hoverSince); wait > 0 && !warm {
+		// A negative tipWarm (TooltipWarm) never skips the delay.
+		warm := s.tipWarm >= 0 && !t.lastShown.IsZero() && t.hoverSince.Sub(t.lastShown) <= s.tipWarm
+		if wait := s.tipDelay - now.Sub(t.hoverSince); wait > 0 && !warm && !back {
 			rt.scheduleAt(now.Add(wait))
 			break
 		}
 		t.shown = hover
 	}
+	switch {
+	case t.shown != 0:
+		// One tip shows at a time: another one showing hides it at once.
+		t.leaving = 0
+	case leaving != 0:
+		t.shown = leaving
+		rt.scheduleAt(t.leftAt.Add(rt.states[leaving].tipHide))
+	}
 	return t.shown
+}
+
+// stays reports whether the tip the pointer left still shows at now, within
+// its element's hide delay.
+func (t *tooltips) stays(rt *engine, now time.Time) bool {
+	s := rt.states[t.leaving]
+	return s != nil && s.tip && now.Sub(t.leftAt) < s.tipHide
 }
 
 // keepsTip reports whether a press or a click leaves the element's tip: one

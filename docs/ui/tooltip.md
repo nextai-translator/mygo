@@ -68,6 +68,18 @@ t.TooltipDelay = 300 * time.Millisecond
 c.SetTheme(&t)
 ```
 
+`TooltipWarm` sets that time on its own: a negative one turns it off, so
+every tip waits its delay. `TooltipHideDelay` keeps a tip a while after
+the pointer leaves its element, where it goes at once by default; the
+pointer coming back in that time keeps it, and a press, Escape or another
+tip hides it at once. Together they time tips as Base Web's
+`StatefulTooltip` does:
+
+```go
+t.TooltipWarm = -1
+t.TooltipHideDelay = 200 * time.Millisecond
+```
+
 For a part of the window only, as a toolbar, build it in `ui.Themed`
 with that theme (see [a theme for part of the
 window](styling.md#a-theme-for-part-of-the-window)); each element's tip

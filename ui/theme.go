@@ -89,6 +89,16 @@ type Theme struct {
 	// another tip goes, as the pointer moves along a toolbar, the next one
 	// shows at once: 0.4 seconds by default.
 	TooltipDelay time.Duration
+	// TooltipHideDelay is how long a tip stays after the pointer leaves
+	// its element, as Base Web's onMouseLeaveDelay (200ms) keeps it: 0, or
+	// a negative delay, hides it at once. The pointer coming back in that
+	// time keeps it; a press, Escape, the focus leaving or another tip
+	// showing hides it at once.
+	TooltipHideDelay time.Duration
+	// TooltipWarm is how soon after a tip goes the next one shows at once,
+	// without the TooltipDelay: 0 is two thirds of TooltipDelay, and a
+	// negative one never, so every tip waits its delay, as Base Web's do.
+	TooltipWarm time.Duration
 
 	// followed is what WithPreferences changed, nil where it has not.
 	followed *followedTheme
@@ -154,17 +164,22 @@ func (t *Theme) scrollbarWidth() float32 {
 }
 
 // tooltipDelay returns how long the pointer rests on an element before its
-// tip shows (TooltipDelay), and how soon after a tip goes the next one
-// shows at once.
-func (t *Theme) tooltipDelay() (delay, warm time.Duration) {
+// tip shows (TooltipDelay), how soon after a tip goes the next one shows at
+// once (TooltipWarm), negative for never, and how long a tip stays after
+// the pointer leaves (TooltipHideDelay).
+func (t *Theme) tooltipDelay() (delay, warm, hide time.Duration) {
 	switch d := t.TooltipDelay; {
 	case d == 0:
-		return tooltipDelay, tooltipWarm
+		delay, warm = tooltipDelay, tooltipWarm
 	case d < 0:
-		return 0, 0
+		delay, warm = 0, 0
 	default:
-		return d, d * 2 / 3
+		delay, warm = d, d*2/3
 	}
+	if w := t.TooltipWarm; w != 0 {
+		warm = max(w, -1)
+	}
+	return delay, warm, max(t.TooltipHideDelay, 0)
 }
 
 // Rem returns n times the theme's FontSize, as CSS's rem, to size elements
