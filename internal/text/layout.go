@@ -1614,7 +1614,10 @@ func (s *System) paragraph(out []Line, p Params, spans []Span, runes []rune, sta
 	if n := len(text); n > 0 && text[n-1] == '\r' {
 		text = text[:n-1]
 	}
-	rtl := isRTL(text, p.RTL)
+	rtl := p.RTL
+	if !ElementDirection.Load() {
+		rtl = isRTL(text, p.RTL)
+	}
 	spans = spansIn(spans, start, start+len(text))
 	var hy *hyphens
 	if slices.Contains(text, softHyphen) {
@@ -2262,6 +2265,13 @@ func advance(l shapedLine) float32 {
 	}
 	return max(width, 0)
 }
+
+// ElementDirection makes every paragraph read in the direction Params.RTL
+// gives, as a browser's paragraphs read in their element's, rather than in
+// that of its first strongly directional character, as CSS's
+// unicode-bidi: plaintext and Unicode's rules P2 and P3 have it, which is
+// the default. Layouts are cached by their Params: set it before the first.
+var ElementDirection atomic.Bool
 
 // isRTL reports whether a paragraph is right-to-left: whether its first
 // strongly directional rune is, else neutral.

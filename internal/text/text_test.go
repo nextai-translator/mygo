@@ -826,6 +826,50 @@ func TestRightToLeft(t *testing.T) {
 	}
 }
 
+func TestElementDirection(t *testing.T) {
+	s := Shared()
+	ElementDirection.Store(true)
+	defer ElementDirection.Store(false)
+	// Read left to right, the Arabic word starts at the left and the
+	// Latin one follows it, as in a browser's left-to-right paragraph.
+	l := s.Layout(Params{Text: "مفتاح API", Style: Style{Size: 16}, Width: 300})
+	if len(l.Lines) != 1 || l.Lines[0].RTL {
+		t.Fatalf("%+v", l.Lines)
+	}
+	if line := l.Lines[0]; line.X > 1 {
+		t.Errorf("line at %v, %v wide", line.X, line.Width)
+	}
+	arabic, latin := glyphX(t, l.Lines[0], 0), glyphX(t, l.Lines[0], 6)
+	if latin <= arabic {
+		t.Errorf("Arabic at %v, Latin at %v", arabic, latin)
+	}
+	// Right to left, a Latin paragraph reads right to left: it starts at
+	// the right, and its final punctuation is at its left.
+	r := s.Layout(Params{Text: "Hello, world!", Style: Style{Size: 16}, Width: 300, RTL: true})
+	if len(r.Lines) != 1 || !r.Lines[0].RTL {
+		t.Fatalf("%+v", r.Lines)
+	}
+	if line := r.Lines[0]; line.X+line.Width < 299 {
+		t.Errorf("line at %v, %v wide", line.X, line.Width)
+	}
+	bang, h := glyphX(t, r.Lines[0], 12), glyphX(t, r.Lines[0], 0)
+	if bang >= h {
+		t.Errorf("! at %v, H at %v", bang, h)
+	}
+}
+
+// glyphX returns where the glyph of the rune at cluster starts.
+func glyphX(t *testing.T, line Line, cluster int) float32 {
+	t.Helper()
+	for _, g := range line.Glyphs {
+		if g.Cluster == cluster {
+			return g.X
+		}
+	}
+	t.Fatalf("no glyph for rune %d in %+v", cluster, line.Glyphs)
+	return 0
+}
+
 // TestGlyphsInVisualOrder checks that every engine gives the glyphs of a
 // line in visual order: X ascends along the line, and through a
 // right-to-left run the clusters descend, the glyphs marked RTL.

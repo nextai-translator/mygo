@@ -1,6 +1,10 @@
 package ui
 
-import "os"
+import (
+	"os"
+
+	"github.com/egoist/mygo/internal/text"
+)
 
 // Direction is the direction an interface reads in: left to right, or
 // right to left, as Arabic and Hebrew are, as Flutter's TextDirection,
@@ -281,3 +285,12 @@ var envDirection = func() uint8 {
 	}
 	return 0
 }()
+
+// SetParagraphsFollowElement makes every paragraph of text read in the
+// direction of the element it shows in, as a browser's do: an Arabic label
+// in a left-to-right element reads left to right, its words in order from
+// the left, and starts at the left. By default a paragraph reads in the
+// direction of its first strongly directional character, as CSS's
+// unicode-bidi: plaintext has it. Call it before the first window is shown:
+// what was laid out before keeps its direction.
+func SetParagraphsFollowElement(on bool) { text.ElementDirection.Store(on) }
